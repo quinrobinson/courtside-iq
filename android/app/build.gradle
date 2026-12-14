@@ -88,4 +88,8 @@ flutter {
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.0"
+    // On-device AI test (local-first LF4). Debug builds only: see
+    // src/debug/kotlin/.../OnDeviceAi.kt. Release and profile get a stub.
+    debugImplementation "com.google.mlkit:genai-prompt:1.0.0"
+    debugImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
 }

@@ -1,4 +1,5 @@
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'auth/supabase_auth/supabase_user_provider.dart';
 import 'auth/supabase_auth/auth_util.dart';
 
+import '/backend/ondevice_ai/bakeoff_runner.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
 import '/features/auth/password_recovery_listener.dart';
@@ -105,6 +107,12 @@ void main() async {
     ],
     child: MyApp(),
   ));
+
+  // Local-first LF4, developer only: run the on-device AI test cases in the
+  // background and print the results for scripts/bakeoff/score.py.
+  if (kDebugMode && kOnDeviceBakeoff) {
+    runOnDeviceBakeoff();
+  }
 }
 
 class MyApp extends StatefulWidget {

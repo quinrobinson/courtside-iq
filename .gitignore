@@ -59,3 +59,8 @@ scripts/subscriptions_backfill_raw.json
 # Insight summary backfill working files - children's names and insights stay local
 scripts/insight_summary_input_*.json
 scripts/insight_summary_backfill_*.sql
+
+# Local-first LF4 on-device AI test: built from anonymized live games.
+# This repository is public, so the cases and results never get committed.
+scripts/bakeoff/cases.json
+scripts/bakeoff/out/
