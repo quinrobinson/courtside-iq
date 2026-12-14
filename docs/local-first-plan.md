@@ -18,7 +18,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF2 | Confirm D4: AI insights premium-only (yes) | You | | §7 |
 | [ ] LF3 | **→ (You)** Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
 | [x] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet). **Built: PR #45.** 20 games + 5 player stories from prod (anonymized, kept out of git: the repo is public). Prompts proven identical to the Edge Functions. Swift/Kotlin not yet compiled (no Xcode here). Prod has no 8U-10U cases. | Claude | | §6 L0 S1 |
-| [ ] LF5 | **→** Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+, fill the scoring sheet. Steps: `scripts/bakeoff/README.md` on branch `lf4-ondevice-bakeoff`. First build also confirms the Swift/Kotlin compile. | You | LF4 | §6 L0 S1 |
+| [ ] LF5 | **→** Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+. **iPhone done 2026-12-14:** 25/25 ran, ~1.5 s per game, Swift confirmed compiling. Verdict: per-game close (~11/20 shippable), player story not (misstates trends). Not swappable with Claude's prompt as is; needs an on-device prompt (v4-od) where code supplies the facts. Details in the private testdata repo (`ios-findings.md`). **Pixel still to run.** | You | LF4 | §6 L0 S1 |
 
 **Track B: local data layer (parents see no change)**
 | # | Step | Owner | Waits on | Detail |
