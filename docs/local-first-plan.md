@@ -4,7 +4,7 @@ Status: **Decisions made, build not started** (2026-12-14). Drive this plan with
 
 ## 0. Runbook (the single source of "what's next")
 
-Type `/next` in any Claude Code session. It reads this table, reports where we are, does the next
+Build steps (LF7, LF8, ...) stay `[ ]` until their pull request is merged. Type `/next` in any Claude Code session. It reads this table, reports where we are, does the next
 Claude step (proposing a plan and waiting for approval before any code), or gives click-by-click
 steps for the next step that is yours. When a step is done it ticks the box and moves the arrows.
 
@@ -24,9 +24,9 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [x] LF6 | Propose the file-by-file plan for the data layer; you approve it (approved 2026-12-14, see §6 L1) | Both | | §6 L1 |
-| [ ] LF7 | **→ (Claude, in progress)** Local schema + repository interfaces. PR 1/5 open: quinrobinson/courtside-iq#40 | Claude | LF6 | §6 L1 |
-| [ ] LF8 | Dart ports of the SQL triggers + parity tests against SQL output | Claude | LF7 | §2, §6 L1 |
-| [ ] LF9 | Local implementations behind `kLocalFirst`, photos saved locally | Claude | LF8 | §6 L1 |
+| [ ] LF7 | Local database schema + switch (PR 1, in review: quinrobinson/courtside-iq#40) | Claude | LF6 | §6 L1 |
+| [ ] LF8 | Dart ports of the SQL triggers + parity tests (PR 2, in review: quinrobinson/courtside-iq#41) | Claude | LF7 | §2, §6 L1 |
+| [ ] LF9 | **→ (Claude)** Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst` | Claude | LF8 | §6 L1 |
 | [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
 
 **Track C: designs (Figma file `uvHb6`, review area below the flows)**
@@ -267,6 +267,12 @@ repository so it is built once, not built on Supabase and then rebuilt.
   in v1. Export/import covers moving phones. Revisit only if parents ask.
 - **D4. AI insights stay premium-only: DECIDED 2026-12-14.** They are the clearest reason to buy
   the unlock. Free parents keep tracking and Growth IQ for 3 games.
+- **D7. Two trend-snapshot quirks: OPEN, decide after the move.** Found while porting
+  `compute_trend_snapshot` (LF8). (a) Unknown age is scored as age 12 (11U-13U band), though
+  everywhere else the app shows no age-relative rating without a birth date. (b) "Games above
+  Solid/Good/Elite" count any game with a shot, though rolling PPSA only averages games with 5+
+  shots. Both feed the 5-game story. The port keeps both so no parent's numbers move on the day
+  their data moves. Recommend fixing both as one small, separate change once local-first ships.
 - **D5. Pricing: DECIDED 2026-12-14.** Free download + one-time lifetime unlock in-app purchase,
   starting at $24.99. Not a paid-upfront app: Google Play does not allow a free app to become paid
   without a new listing. Free tier (1 player, 3 games) stays as the try-before-you-buy. Subscriptions
