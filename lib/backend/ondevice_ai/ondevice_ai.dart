@@ -22,8 +22,10 @@ class OnDeviceAiStatus {
   String toString() => available ? 'available' : 'unavailable ($reason)';
 }
 
-/// The reply shape to ask for: the per-game insight or the player story.
-enum OnDeviceAiShape { game, player }
+/// The reply shape to ask for. game/player: the v3 shapes Claude returns.
+/// gameOd/playerOd: the on-device v4-od shapes, where code owns the labels
+/// and the model writes only the sentences.
+enum OnDeviceAiShape { game, player, gameOd, playerOd }
 
 class OnDeviceAi {
   const OnDeviceAi();

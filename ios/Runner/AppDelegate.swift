@@ -86,6 +86,10 @@ final class OnDeviceAiChannel {
             object = try await session.respond(to: prompt, generating: GameInsightOut.self).content.asDictionary
           case "player":
             object = try await session.respond(to: prompt, generating: PlayerInsightOut.self).content.asDictionary
+          case "gameOd":
+            object = try await session.respond(to: prompt, generating: GameInsightOdOut.self).content.asDictionary
+          case "playerOd":
+            object = try await session.respond(to: prompt, generating: PlayerInsightOdOut.self).content.asDictionary
           default:
             await MainActor.run {
               result(FlutterError(code: "bad_args", message: "unknown shape \(shape)", details: nil))
@@ -155,6 +159,42 @@ struct PlayerInsightOut {
       "headline": headline, "whats_working": whats_working,
       "needs_development": needs_development, "trend_direction": trend_direction,
       "strength_focus": strength_focus, "growth_edge": growth_edge,
+    ]
+  }
+}
+
+// v4-od shapes: the model writes only the sentences; the app owns every label.
+@available(iOS 26.0, *)
+@Generable
+struct GameInsightOdOut {
+  @Guide(description: "2 to 3 sentences for the parent, using the player's first name and no pronouns")
+  var text: String
+
+  @Guide(description: "Headline for a list of games, at most 40 characters, no name, no pronoun")
+  var summary: String
+
+  var asDictionary: [String: Any] { ["text": text, "summary": summary] }
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct PlayerInsightOdOut {
+  @Guide(description: "2 to 5 words naming the strength")
+  var headline: String
+
+  @Guide(description: "1 to 2 sentences, at most 35 words, on the main strength")
+  var whats_working: String
+
+  @Guide(description: "1 to 2 sentences, at most 35 words, on the area to grow, framed as the next layer")
+  var needs_development: String
+
+  @Guide(description: "One sentence, at most 18 words, naming an in-game moment to watch for")
+  var growth_edge: String
+
+  var asDictionary: [String: Any] {
+    [
+      "headline": headline, "whats_working": whats_working,
+      "needs_development": needs_development, "growth_edge": growth_edge,
     ]
   }
 }

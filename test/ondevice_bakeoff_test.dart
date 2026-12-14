@@ -25,7 +25,7 @@ class _FakeAi extends OnDeviceAi {
   }) async {
     prompts.add(prompt);
     if (prompt.contains('Rae')) throw Exception('guardrail');
-    return shape == OnDeviceAiShape.game
+    return (shape == OnDeviceAiShape.game || shape == OnDeviceAiShape.gameOd)
         ? '```json\n{"text":"Jo was sharp — truly.","summary":"Sharp night",'
               '"highlight_metric":"none","tier_context":"none"}\n```'
         : '{"headline":"Jo Grows","whats_working":"a","needs_development":"b",'
@@ -66,7 +66,7 @@ void main() {
   test('runs every case, cleans replies, and survives a failure', () async {
     final ai = _FakeAi();
     final lines = await _capture(
-      () => runOnDeviceBakeoff(ai: ai, casesJson: _cases),
+      () => runOnDeviceBakeoff(ai: ai, casesJson: _cases, promptVersion: 'v3'),
     );
 
     expect(ai.prompts, hasLength(3));
@@ -78,6 +78,21 @@ void main() {
     expect(_decode(lines, 'g02')['error'], contains('guardrail'));
     expect(_decode(lines, 'p01')['parsed']['headline'], 'Jo Grows');
     expect(lines.last, '[bakeoff-info] DONE');
+  });
+
+  test('v4-od: labels come from code, not from the reply', () async {
+    final ai = _FakeAi();
+    final lines = await _capture(
+      () =>
+          runOnDeviceBakeoff(ai: ai, casesJson: _cases, promptVersion: 'v4-od'),
+    );
+    expect(ai.prompts.first, startsWith('Facts:'));
+    final g1 = _decode(lines, 'g01')['parsed'] as Map<String, dynamic>;
+    // 12 / (8 + 0.44 * 2) = 1.35: Elite for 11U-13U, whatever the reply says.
+    expect(g1['highlight_metric'], 'ppsa');
+    expect(g1['tier_context'], 'Elite');
+    expect(_decode(lines, 'meta')['prompt'], 'v4-od');
+    expect(_decode(lines, 'p01')['parsed']['trend_direction'], 'stable');
   });
 
   test('stops cleanly when the phone cannot run the model', () async {

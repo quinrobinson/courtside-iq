@@ -1,0 +1,164 @@
+import 'package:courtside_i_q/courtside_iq/insight_prompts.dart';
+import 'package:courtside_i_q/courtside_iq/ondevice_prompts.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+GameInsightInput _game({
+  String? band = '14U-18U',
+  int points = 17,
+  int fga = 14,
+  int fta = 6,
+  int ast = 1,
+  int tov = 2,
+  int stl = 5,
+  int blk = 0,
+  int oreb = 1,
+  int dreb = 4,
+}) => GameInsightInput(
+  firstName: 'Sam',
+  ageBand: band,
+  position: 'Guard',
+  points: points,
+  fgAttempt: fga,
+  ftAttempt: fta,
+  assist: ast,
+  turnover: tov,
+  steal: stl,
+  block: blk,
+  offReb: oreb,
+  defReb: dreb,
+);
+
+void main() {
+  group('per-game v4-od', () {
+    test('states the computed tier, and the stored labels come from code', () {
+      // 17 / (14 + 0.44 * 6) = 1.02: Good for 14U-18U. The first iPhone run
+      // wrote "Solid" for exactly this game.
+      final g = _game();
+      final prompt = buildGameInsightOdPrompt(g, seed: 'g06');
+      expect(
+        prompt,
+        contains('1.02 points per shot attempt, Good level for 14U-18U'),
+      );
+      expect(
+        prompt,
+        contains('Highlight: Scoring efficiency at the Good level'),
+      );
+
+      final r = parseGameInsightOdResponse(
+        '{"text":"Sam scored 17 — well done.","summary":"Sam efficient night.",'
+        '"tier_context":"Solid","highlight_metric":"effort"}',
+        g,
+      );
+      expect(r.text, 'Sam scored 17, well done.');
+      expect(r.summary, 'Efficient night');
+      expect(r.tierContext, 'Good', reason: 'model labels are ignored');
+      expect(r.highlightMetric, 'ppsa');
+    });
+
+    test('a game with no level is framed kindly and stores no labels', () {
+      final g = _game(
+        points: 0,
+        fga: 8,
+        fta: 1,
+        ast: 0,
+        tov: 2,
+        stl: 0,
+        oreb: 0,
+        dreb: 0,
+      );
+      expect(
+        buildGameInsightOdPrompt(g, seed: 'g14'),
+        contains('none of the three areas reached a level'),
+      );
+      final r = parseGameInsightOdResponse(
+        '{"text":"Sam kept at it.","summary":"x"}',
+        g,
+      );
+      expect(r.highlightMetric, isNull);
+      expect(r.tierContext, isNull);
+    });
+
+    test('no age band: no tier claimed for scoring', () {
+      final prompt = buildGameInsightOdPrompt(_game(band: null), seed: 'x');
+      expect(prompt, contains('age unknown, so no level'));
+      expect(prompt, isNot(contains('null')));
+    });
+
+    test('the closing varies across games but is stable per game', () {
+      final closings = {
+        for (var i = 1; i <= 20; i++)
+          gameClosingFor('g${i.toString().padLeft(2, '0')}'),
+      };
+      expect(closings.length, greaterThan(1));
+      expect(gameClosingFor('abc'), gameClosingFor('abc'));
+    });
+
+    test('a reply with no text is refused', () {
+      expect(
+        () => parseGameInsightOdResponse('{"summary":"x"}', _game()),
+        throwsFormatException,
+      );
+    });
+  });
+
+  group('player story v4-od', () {
+    PlayerInsightInput story({
+      int good = 3,
+      double astTov = 1.0,
+      double apg = 1.2,
+      double disrupt = 1.7,
+      String trend = 'declining',
+    }) => PlayerInsightInput(
+      firstName: 'Sam',
+      ageBand: '14U-18U',
+      position: 'Guard',
+      totalGames: 29,
+      rollingPpsa: 1.4375,
+      rollingAstTovRatio: astTov,
+      rollingAssistsPerGame: apg,
+      rollingDisruptScore: disrupt,
+      rollingPointsPerGame: 5.8,
+      ppsaGamesAboveSolid: 3,
+      ppsaGamesAboveGood: good,
+      ppsaGamesAboveElite: 1,
+      trendDirectionPpsa: trend,
+    );
+
+    test(
+      'a declining trend is spelled out and forbidden to be called improving',
+      () {
+        final prompt = buildPlayerInsightOdPrompt(story());
+        expect(prompt, contains('declining'));
+        expect(prompt, contains('Do not say improving'));
+        expect(prompt, contains('Good or better in 3 of 5'));
+      },
+    );
+
+    test('strength and growth area are decided in code and never the same', () {
+      expect(strengthFocusFor(story()), 'scoring');
+      expect(
+        strengthFocusFor(story(good: 1, astTov: 2.5, apg: 1.0)),
+        'playmaking',
+      );
+      expect(strengthFocusFor(story(good: 1, disrupt: 10.5)), 'disruption');
+      expect(strengthFocusFor(story(good: 1)), 'consistency');
+      expect(growthAreaFor(story(), 'scoring'), startsWith('playmaking'));
+      expect(
+        growthAreaFor(story(good: 1, astTov: 2.5), 'playmaking'),
+        startsWith('scoring'),
+      );
+    });
+
+    test('trend and strength labels come from code, not the reply', () {
+      final r = parsePlayerInsightOdResponse(
+        '{"headline":"Sharp shooter","whats_working":"Sam — efficient.",'
+        '"needs_development":"b","growth_edge":"c",'
+        '"trend_direction":"improving","strength_focus":"disruption"}',
+        story(),
+      );
+      expect(r.whatsWorking, 'Sam, efficient.');
+      expect(r.trendDirection, 'declining');
+      expect(r.strengthFocus, 'scoring');
+    });
+  });
+}

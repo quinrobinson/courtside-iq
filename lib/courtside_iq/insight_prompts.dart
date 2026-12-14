@@ -360,6 +360,13 @@ final _openFence = RegExp(r'^```(?:json)?\s*', caseSensitive: false);
 final _closeFence = RegExp(r'\s*```$', caseSensitive: false);
 final _dash = RegExp(r'\s*—\s*');
 
+/// Parses a model reply into a JSON object: strips ``` fences first.
+/// Throws [FormatException] when it is not one.
+Map<String, Object?> decodeInsightReply(String raw) => _decodeObject(raw);
+
+/// JS `String(v ?? "")` then the em dash strip, as the Edge Functions do.
+String stripEmDashes(Object? v) => _stripDashes(v);
+
 Map<String, Object?> _decodeObject(String raw) {
   final cleaned = raw
       .trim()

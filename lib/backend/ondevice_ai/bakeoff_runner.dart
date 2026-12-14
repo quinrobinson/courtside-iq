@@ -9,12 +9,19 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
 
-
 import '/courtside_iq/insight_prompts.dart';
+import '/courtside_iq/ondevice_prompts.dart';
 import 'bakeoff_cases.dart';
 import 'ondevice_ai.dart';
 
 const bool kOnDeviceBakeoff = bool.fromEnvironment('ONDEVICE_BAKEOFF');
+
+/// Which prompts to test: 'v4-od' (default, on-device prompts) or 'v3'
+/// (Claude's live prompts, as in the first iPhone run).
+const String kOnDeviceBakeoffPrompt = String.fromEnvironment(
+  'ONDEVICE_PROMPT',
+  defaultValue: kOnDevicePromptVersion,
+);
 
 const _chunk = 700;
 
@@ -40,7 +47,9 @@ void _say(String line) {
 Future<void> runOnDeviceBakeoff({
   OnDeviceAi ai = const OnDeviceAi(),
   String casesJson = kBakeoffCasesJson,
+  String promptVersion = kOnDeviceBakeoffPrompt,
 }) async {
+  final od = promptVersion != 'v3';
   if (casesJson.isEmpty) {
     _say('No cases installed. Run scripts/bakeoff/install_cases.py first.');
     return;
@@ -60,7 +69,12 @@ Future<void> runOnDeviceBakeoff({
     status = await ai.status();
     _say('model=$status');
   }
-  _emit('meta', {'platform': platform, 'status': status.toString()});
+  _say('prompts=$promptVersion');
+  _emit('meta', {
+    'platform': platform,
+    'status': status.toString(),
+    'prompt': promptVersion,
+  });
   if (!status.available) {
     _say('Model not available on this phone, stopping.');
     _say('DONE');
@@ -83,13 +97,20 @@ Future<void> runOnDeviceBakeoff({
       offReb: s['off_reb'] as int,
       defReb: s['def_reb'] as int,
     );
+    final id = c['id'] as String;
     await _runOne(
-      id: c['id'] as String,
-      shape: OnDeviceAiShape.game,
-      prompt: buildGameInsightUserPrompt(input),
-      system: kGameInsightSystemPrompt,
+      id: id,
+      shape: od ? OnDeviceAiShape.gameOd : OnDeviceAiShape.game,
+      prompt: od
+          ? buildGameInsightOdPrompt(input, seed: id)
+          : buildGameInsightUserPrompt(input),
+      system: od ? kGameInsightOdSystemPrompt : kGameInsightSystemPrompt,
       ai: ai,
-      parse: (raw) => parseGameInsightResponse(raw, input).toJson(),
+      parse: (raw) =>
+          (od
+                  ? parseGameInsightOdResponse(raw, input)
+                  : parseGameInsightResponse(raw, input))
+              .toJson(),
     );
   }
 
@@ -113,11 +134,17 @@ Future<void> runOnDeviceBakeoff({
     );
     await _runOne(
       id: c['id'] as String,
-      shape: OnDeviceAiShape.player,
-      prompt: buildPlayerInsightUserPrompt(input),
-      system: kPlayerInsightSystemPrompt,
+      shape: od ? OnDeviceAiShape.playerOd : OnDeviceAiShape.player,
+      prompt: od
+          ? buildPlayerInsightOdPrompt(input)
+          : buildPlayerInsightUserPrompt(input),
+      system: od ? kPlayerInsightOdSystemPrompt : kPlayerInsightSystemPrompt,
       ai: ai,
-      parse: (raw) => parsePlayerInsightResponse(raw).toJson(),
+      parse: (raw) =>
+          (od
+                  ? parsePlayerInsightOdResponse(raw, input)
+                  : parsePlayerInsightResponse(raw))
+              .toJson(),
     );
   }
   _say('DONE');

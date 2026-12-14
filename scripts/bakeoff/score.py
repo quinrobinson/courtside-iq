@@ -23,6 +23,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SUMMARY_MAX = 52
 BANNED = ["weak", "poor", "struggling", "bad at"]
 PRONOUN_START = re.compile(r"^(he|she|they|you)\b", re.I)
+# The app stores no gender, so any pronoun for the player is a guess.
+PRONOUNS = re.compile(r"\b(he|she|him|her|his|hers|they|them|their)\b", re.I)
+NUMBER_WORDS = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|zero)\b", re.I)
+RISING = re.compile(r"\b(improv\w*|rising|rise|climb\w*|upward)\b", re.I)
 
 
 def read_log(path):
@@ -61,6 +65,9 @@ def check_game(case, res):
     n = sentences(p["text"])
     out.append(("ok" if 2 <= n <= 3 else "warn", f"2 to 3 sentences (has {n})"))
     out.append(("ok" if name.lower() in p["text"].lower() else "warn", "uses the first name"))
+    prons = sorted({m.lower() for m in PRONOUNS.findall(p["text"])})
+    out.append(("ok" if not prons else "warn", "no guessed pronouns" + (f" ({', '.join(prons)})" if prons else "")))
+    out.append(("ok" if NUMBER_WORDS.search(p["text"]) else "warn", "mentions a real number"))
     s = p.get("summary")
     if s is None:
         out.append(("warn", "summary missing or over 52 characters (the app derives one)"))
@@ -90,7 +97,12 @@ def check_player(case, res):
     # "weak-side" is a basketball term, not a deficit word.
     hits = [b for b in BANNED if re.search(rf"\b{b}\b(?!-side)", text)]
     out.append(("ok" if not hits else "fail", "no banned deficit words" + (f" ({', '.join(hits)})" if hits else "")))
+    prose = " ".join(str(p.get(k) or "") for k in ("headline", "whats_working", "needs_development", "growth_edge"))
+    prons = sorted({m.lower() for m in PRONOUNS.findall(prose)})
+    out.append(("ok" if not prons else "warn", "no guessed pronouns" + (f" ({', '.join(prons)})" if prons else "")))
     want = case["snapshot"].get("trend_direction_ppsa") or "stable"
+    rising = RISING.findall(prose) if want != "improving" else []
+    out.append(("ok" if not rising else "fail", f"prose does not contradict a {want} trend" + (f" ({', '.join(sorted(set(r.lower() for r in rising)))})" if rising else "")))
     got = p.get("trend_direction")
     out.append(("ok" if got == want else "warn", f"trend_direction matches the data ({got}, data says {want})"))
     return out
@@ -117,6 +129,8 @@ def main():
     cases = json.loads(Path(sys.argv[2]).read_text())
     meta = results.get("meta", {})
     platform = meta.get("platform", "unknown")
+    prompt = meta.get("prompt", "v3")
+    platform = platform if prompt == "v3" else f"{platform}-{prompt}"
     out = ROOT / "scripts/bakeoff/out" / platform
     out.mkdir(parents=True, exist_ok=True)
 
