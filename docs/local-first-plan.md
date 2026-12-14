@@ -181,10 +181,14 @@ repository so it is built once, not built on Supabase and then rebuilt.
 
 ## 7. Decisions needed
 
-- **D1. Sign-in: remove entirely, or keep optional?** Recommend remove. An account with no server
-  behind it is friction with no payoff.
-- **D2. Fallback for unsupported phones: templates or stateless Claude?** Recommend templates
-  (privacy story stays absolute). Revisit if S1/S2 show the gap is too big.
+- **D1. Sign-in: DECIDED 2026-12-14, remove it.** New parents never see an account screen.
+  Existing parents keep a sign-in only as the one-time migration step: the update finds their
+  saved session (most will still be signed in, so no screen at all), copies their data down, then
+  signs out for good. A parent whose session has expired sees one "Bring over your games" sign-in
+  screen, with a "Start fresh" option. That screen is the only auth UI left, and it goes away
+  at the end of the sunset window.
+- **D2. Fallback: DECIDED 2026-12-14, templates.** No cloud fallback. The privacy promise stays
+  absolute: nothing leaves the phone. The Claude Edge Functions retire with Supabase.
 - **D3. Two-parent sharing: DECIDED 2026-12-14, drop it.** Read-only prod check (aggregates only):
   262 players across 172 accounts, 75 accounts have ever logged a game, 45 had a session in the
   last 180 days. Zero children match on name + birth date across accounts. 3 match on full name;
