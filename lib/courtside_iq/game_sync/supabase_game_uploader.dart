@@ -6,6 +6,8 @@
 
 import 'package:uuid/uuid.dart';
 
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
 import '/backend/supabase/supabase.dart';
 import '/custom_code/actions/generate_game_insight.dart';
 import 'game_sync_queue.dart';
@@ -66,4 +68,10 @@ Future<void> uploadPendingGame(PendingGame game) {
 
 /// App-wide queue. Single instance so the connectivity listener and any UI
 /// observing pendingCount agree with each other.
-final gameSyncQueue = GameSyncQueue(uploader: uploadPendingGame);
+///
+/// With the local-first switch on, the same queue saves to the phone instead.
+/// Keeping the queue (rather than writing directly) keeps one save path, and a
+/// local write that fails is still held and retried instead of lost.
+final gameSyncQueue = GameSyncQueue(
+  uploader: kLocalFirst ? savePendingGameLocally : uploadPendingGame,
+);
