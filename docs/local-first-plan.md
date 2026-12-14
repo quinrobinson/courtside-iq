@@ -26,7 +26,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF6 | Propose the file-by-file plan for the data layer; you approve it (approved 2026-12-14, see §6 L1) | Both | | §6 L1 |
 | [ ] LF7 | Local database schema + switch (PR 1, in review: quinrobinson/courtside-iq#40) | Claude | LF6 | §6 L1 |
 | [ ] LF8 | Dart ports of the SQL triggers + parity tests (PR 2, in review: quinrobinson/courtside-iq#41) | Claude | LF7 | §2, §6 L1 |
-| [ ] LF9 | **→ (Claude)** Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. PR 3 reading: in review, #42. Next: PR 4 saving | Claude | LF8 | §6 L1 |
+| [ ] LF9 | **→ (Claude)** Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. PR 3 reading: in review, #42. PR 4 saving: in review, #43. Next: PR 5 dev copy-down | Claude | LF8 | §6 L1 |
 | [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
 
 **Track C: designs (Figma file `uvHb6`, review area below the flows)**
