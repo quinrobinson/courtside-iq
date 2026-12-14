@@ -24,7 +24,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [x] LF6 | Propose the file-by-file plan for the data layer; you approve it (approved 2026-12-14, see §6 L1) | Both | | §6 L1 |
-| [ ] LF7 | **→ (Claude, in progress)** Local schema + repository interfaces | Claude | LF6 | §6 L1 |
+| [ ] LF7 | **→ (Claude, in progress)** Local schema + repository interfaces. PR 1/5 open: quinrobinson/courtside-iq#40 | Claude | LF6 | §6 L1 |
 | [ ] LF8 | Dart ports of the SQL triggers + parity tests against SQL output | Claude | LF7 | §2, §6 L1 |
 | [ ] LF9 | Local implementations behind `kLocalFirst`, photos saved locally | Claude | LF8 | §6 L1 |
 | [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
