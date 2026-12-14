@@ -1,0 +1,201 @@
+# Courtside IQ: Local-First + On-Device AI Plan
+
+Status: **DRAFT for review** (2026-12-14). Nothing here is built. No code until the decisions in
+section 7 are made.
+
+## 1. The goal, in one paragraph
+
+Move every parent's data off Supabase and onto their phone, and move AI insights off the Claude API
+and onto the phone's built-in model (Apple Foundation Models on iOS, Gemini Nano via ML Kit GenAI on
+Android). The experience a parent sees should not change, except where it gets simpler (no account
+needed). Data never leaves the device, there is no per-insight API cost, and the app works fully in
+a gym with no signal.
+
+## 2. What the codebase audit found
+
+**Good news (makes this tractable):**
+- Supabase is mostly behind repository classes: `players_repository`, `games_repository`,
+  `game_detail_repository`, `today_repository`, `account_repository`, `teams_events_repository`,
+  `player_insight_service`, and the `game_sync/` uploader. 34 files touch Supabase in total, but
+  the repositories are the real seam.
+- `sqflite` and `hive` are already dependencies, so a local database needs no new package.
+- Entitlement is already read from the RevenueCat SDK on-device
+  (`lib/features/home/entitlement_status.dart`), not from Supabase.
+- The metric math is already mirrored in Dart (`lib/courtside_iq/metrics_config.dart`,
+  `game_metrics.dart`, `growth_iq.dart`).
+- Both AI prompts are small: a few lines of computed tier labels in, a short structured JSON object
+  out. This is the exact task shape on-device models handle best.
+
+**Logic that lives in Postgres today and must be ported to Dart:**
+| SQL object | What it does | Port to |
+|---|---|---|
+| `compute_trend_snapshot` + triggers | Rolling 5-game metrics per player | `lib/courtside_iq/trend_snapshot.dart` |
+| `pgs_derive_from_events`, `stat_events_rederive_*` | `stat_events` are the source of truth; box score derived from them | `lib/courtside_iq/stat_event_rollup.dart` |
+| `get_age_band` | Age band from birth date | probably already in Dart, verify |
+| `player_count`, `game_count`, `free_*_limit`, `is_premium` | Free-tier limits enforced by RLS | client-side gate (already exists in UI) |
+| `delete_current_user` | Account deletion cascade | "Delete all my data" = drop local DB |
+
+**Other Supabase surfaces:** Auth (Apple, Google, email), player photos in Storage, the
+`feedback` insert, the `revenuecat-webhook`, `ai_usage` logging.
+
+## 3. On-device AI: what is real today
+
+### iOS: Apple Foundation Models  [likely, verify on Apple's page before building]
+- Requires iOS 26+ **and** Apple Intelligence hardware (iPhone 15 Pro and newer) **and** Apple
+  Intelligence turned on, in a supported language/region, with the model downloaded. The app must
+  check `SystemLanguageModel.default.availability` every time.
+- Context window 4K tokens (8K on newer chips from 27.2). Our prompts are well under 1K. Fine.
+- **Guided generation** (`@Generable` structs) returns typed output, so the JSON-parsing and
+  fence-stripping code in the Edge Functions goes away on iOS.
+- Our app's minimum is iOS 15. That stays; the AI path is simply gated on availability.
+
+### Android: ML Kit GenAI Prompt API on Gemini Nano (AICore)  [likely]
+- The **Prompt API** is the one we need (Summarization/Rewriting are fixed-purpose and don't fit).
+  It is listed as **beta**. Expect API churn.
+- Device list is short: Pixel 9 / 10 / 11, Galaxy S26 and recent Z foldables, and some OnePlus,
+  Xiaomi, Honor, Motorola flagships. Not supported on unlocked bootloaders.
+- No guided generation equivalent [likely]: we prompt for JSON and parse defensively, which is what
+  the Edge Functions already do. That parsing logic ports to Dart.
+
+### Flutter integration
+No official Flutter plugin for either. Recommendation: our own thin platform channel
+(`lib/courtside_iq/ondevice_ai/` Dart interface, ~150 lines Swift, ~150 lines Kotlin). The surface
+is one call: `generate(prompt, schema) -> json`. Community plugins exist but a beta API on Android
+plus a dependency we don't control is two moving parts instead of one.
+
+### The hard truth: most parents' phones probably won't qualify  [guessing, needs data]
+Youth-sports parents skew toward phones 2 to 5 years old and mid-range Androids. A realistic guess
+is that a minority of current users have a supported device with the feature turned on. So the
+fallback is not an edge case; it is likely the majority experience. Section 4 designs for that.
+
+## 4. The insight fallback chain
+
+```
+1. On-device model available?      -> generate on device (Foundation Models / Gemini Nano)
+2. Not available / failed / slow?  -> deterministic insight from templates (pure Dart)
+3. Below data threshold?           -> unchanged: no insight, same "not yet" states as today
+```
+
+**Recommended fallback: rules-based templates, not cloud.** The inputs are already reduced to tier
+labels, trend direction and a highlight metric before any model sees them. A well-written library
+of templates (several variants per metric x tier x trend, picked deterministically per game so the
+games list doesn't repeat) gets most of the per-game value. It keeps the privacy promise absolute,
+works offline, and costs nothing. It is weaker for the player-level narrative's `growth_edge`
+("watch for the read when the ball swings to the weak-side wing"), which is the most
+basketball-intelligent thing Sonnet writes today. We can write a curated bank of those per
+strength/growth area; that is a content task, and it is honestly where quality will dip.
+
+The alternative is a stateless cloud fallback (Claude via a tiny proxy that stores nothing). It
+keeps quality for unsupported phones, but it means keeping a server, an API key and a cost line,
+and the "your data never leaves your phone" message becomes "usually never." See decision D2.
+
+Caching rule is unchanged: generate once per new game, store the result in the local DB, never
+regenerate on profile open. Store `model` as `apple-fm`, `gemini-nano` or `template` so we can see
+the mix.
+
+**Quality expectation [likely]:** the ~3B on-device models will be fine for the per-game insight
+(Haiku-level task). They will be noticeably weaker than Sonnet on the narrative. Spike S1 measures
+this before we commit.
+
+## 5. What changes for parents (and what we protect)
+
+| Area | Today | Local-first | Experience change? |
+|---|---|---|---|
+| Tracking, stats, Growth IQ | Supabase | SQLite on device | None |
+| AI insights | Claude, needs signal | On device or templates, works offline | Faster, offline. Narrative quality may dip on fallback |
+| Sign-in | Required | **Not needed** | Simpler. Needs Figma for new onboarding |
+| Subscriptions | RevenueCat keyed to Supabase uid | RevenueCat anonymous ID + Restore Purchases; existing users keep old uid | None if done right |
+| New phone | Sign in, data is there | iCloud / Google device backup restores it; plus manual export/import | **Real change.** See below |
+| Two parents, one kid | Shared login works | Not supported (no sync) | **Real change** for families who do this |
+| Delete account | Server cascade | Delete all data on device | Simpler |
+
+**Two genuine losses to accept or solve:**
+1. **Device loss without backup = data loss.** iOS includes the app's Documents folder in iCloud
+   backups by default [likely]. Android Auto Backup covers up to 25 MB per app if enabled
+   [likely]. Our data is tiny, so both should work, but parents who have backups off lose
+   everything. Mitigation: an "Export my data" file (and import) in the menu, with a gentle
+   reminder after N games.
+2. **Shared tracking between parents.** If both parents log games for one kid on two phones today,
+   that breaks. Later option: iCloud CloudKit private database sync on iOS (Apple holds it, we
+   still run no server). No Android equivalent without a server. Worth checking how many accounts
+   share players before deciding (one SQL query on prod, read-only).
+
+## 6. Phased plan
+
+Each item carries the usual three boxes: built, wired, device-verified.
+
+### L0. Decisions and spikes (no app changes)
+- [ ] **D1-D4 decided** (section 7)
+- [ ] **S1 Model bake-off.** Run both existing prompts through Foundation Models (Xcode playground
+      on a 15 Pro+) and Gemini Nano (Pixel 9+) using 20 real anonymized test-env games. Score
+      against current Claude output on: follows rules (no em dash, no name in summary, word
+      limits), valid structure, tone, basketball sense. Pass bar: per-game >= "would ship";
+      narrative graded honestly.
+- [ ] **S2 Device mix.** Pull device model distribution (App Store Connect > Analytics, Google Play
+      Console > Statistics, grouped by device) to estimate % of users with a supported model.
+- [ ] **S3 Shared-player check.** Read-only query on prod: how many players are logged by more
+      than one account. Decides whether sync is a must-have.
+
+### L1. Local data layer (invisible to parents)
+- [ ] Local schema in sqflite mirroring the tables we actually read (players, games,
+      player_game_stats, stat_events, game_events, teams, insights, snapshots)
+- [ ] Repository interfaces extracted; `Supabase*` and `Local*` implementations side by side
+- [ ] Dart ports of the SQL triggers (table in section 2), pure Dart in `lib/courtside_iq/`
+- [ ] **Parity tests:** fixture games produce identical snapshots/rollups in Dart and in SQL
+- [ ] Photos saved to app documents instead of Storage
+- [ ] Debug flag `kLocalFirst` switches implementations; app behaves identically either way
+
+### L2. On-device insights
+- [ ] Prompt builders ported from the Edge Functions to Dart (`lib/courtside_iq/insights/`)
+- [ ] Platform channel: Swift (Foundation Models, guided generation) and Kotlin (ML Kit Prompt API)
+- [ ] Template fallback library + deterministic picker
+- [ ] Post-processing ported: em-dash strip, `cleanSummary`, highlight-metric fallback
+- [ ] Availability handling: model downloading, Apple Intelligence off, unsupported device
+
+### L3. Migration for existing users (the risky part)
+- [ ] On first launch of the new version, a signed-in parent's data is downloaded once from
+      Supabase into the local DB, including cached insights (so nothing regenerates or changes)
+- [ ] Verified by row counts before the flag flips; on failure, stay on Supabase and retry next
+      launch. Never delete the cloud copy as part of migration
+- [ ] Existing RevenueCat app user ID (the old Supabase uid) stored locally and reused, so
+      subscribers stay premium
+- [ ] Parents who haven't opened the app in months: their data stays on Supabase through the
+      sunset window
+
+### L4. Remove sign-in (UX change: Figma first)
+- [ ] Figma: new first-run without auth, export/import in menu, backup reminder, "Restore
+      purchases" placement
+- [ ] Build after approval
+
+### L5. Sunset Supabase
+- [ ] Supabase goes read-only (insert policies dropped) once L3 has shipped to 100%
+- [ ] Sunset window (suggest 6 months) for stragglers to open the app and migrate
+- [ ] Update privacy policy and store privacy labels ("Data not collected" is a real marketing
+      line for parents of minors)
+- [ ] Shut down: Edge Functions, webhook, project. Keep a final encrypted export offline
+
+### Sequencing with the events/video track
+The designed-but-unbuilt work in `docs/video-and-events-plan.md` (Gate 2 surfaces onward) writes to
+`stat_events`. Recommendation: do **L0 and L1 first**, then resume that track against the local
+repository so it is built once, not built on Supabase and then rebuilt.
+
+## 7. Decisions needed
+
+- **D1. Sign-in: remove entirely, or keep optional?** Recommend remove. An account with no server
+  behind it is friction with no payoff.
+- **D2. Fallback for unsupported phones: templates or stateless Claude?** Recommend templates
+  (privacy story stays absolute). Revisit if S1/S2 show the gap is too big.
+- **D3. Two-parent sharing: drop, or add iCloud sync later?** Recommend decide after S3.
+- **D4. Does AI stay premium-only?** On-device insights cost us nothing, so they could become a
+  free-tier draw. Product call, not technical.
+
+## 8. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Migration loses a family's data | Never delete cloud copy during migration; count-verify; sunset window |
+| Subscriber shows as not premium after update | Reuse old RevenueCat uid; test with a sandbox subscriber before release |
+| Android Prompt API changes (beta) | Thin channel we own; template fallback always works |
+| On-device narrative quality disappoints | S1 bake-off before committing; templates as floor |
+| Phone lost, no backup | Export/import + reminder |
+| Free-tier limits no longer server-enforced | Acceptable for a personal app; client gate already exists |
