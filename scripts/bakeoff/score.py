@@ -87,7 +87,8 @@ def check_player(case, res):
         out.append(("ok" if 0 < w <= cap else "warn", f"{key} at most {cap} words (has {w})"))
     out.append(("ok" if case["name"].lower() in (p["whats_working"] or "").lower() else "warn", "whats_working uses the first name"))
     text = " ".join(str(p.get(k) or "") for k in ("whats_working", "needs_development", "growth_edge")).lower()
-    hits = [b for b in BANNED if re.search(rf"\b{b}\b", text)]
+    # "weak-side" is a basketball term, not a deficit word.
+    hits = [b for b in BANNED if re.search(rf"\b{b}\b(?!-side)", text)]
     out.append(("ok" if not hits else "fail", "no banned deficit words" + (f" ({', '.join(hits)})" if hits else "")))
     want = case["snapshot"].get("trend_direction_ppsa") or "stable"
     got = p.get("trend_direction")
