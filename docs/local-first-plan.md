@@ -17,8 +17,8 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF1 | Decide D1-D3, D5, D6 | You | | §7 |
 | [x] LF2 | Confirm D4: AI insights premium-only (yes) | You | | §7 |
 | [ ] LF3 | **→ (You)** Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
-| [ ] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet) | Claude | | §6 L0 S1 |
-| [ ] LF5 | Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+, fill the scoring sheet | You | LF4 | §6 L0 S1 |
+| [x] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet). **Built: PR #45.** 20 games + 5 player stories from prod (anonymized, kept out of git: the repo is public). Prompts proven identical to the Edge Functions. Swift/Kotlin not yet compiled (no Xcode here). Prod has no 8U-10U cases. | Claude | | §6 L0 S1 |
+| [ ] LF5 | **→** Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+, fill the scoring sheet. Steps: `scripts/bakeoff/README.md` on branch `lf4-ondevice-bakeoff`. First build also confirms the Swift/Kotlin compile. | You | LF4 | §6 L0 S1 |
 
 **Track B: local data layer (parents see no change)**
 | # | Step | Owner | Waits on | Detail |
@@ -38,7 +38,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track D: on-device insights**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel | Claude | LF5, LF9 | §3, §6 L2 |
+| [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android) | Claude | LF5, LF9 | §3, §6 L2 |
 | [ ] LF14 | Template fallback library (Claude drafts, you approve the copy) | Both | LF9 | §4 |
 | [ ] LF15 | Device check: insights on a supported iPhone, a supported Pixel, and an unsupported phone | You | LF13, LF14 | §6 L2 |
 
