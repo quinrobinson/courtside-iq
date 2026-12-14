@@ -124,6 +124,23 @@ h1{font-size:22px}.case{background:#fff;border:1px solid #ddd;border-radius:10px
 dt{font-weight:600;margin-top:6px}dd{margin:0}ul{padding-left:18px;margin:6px 0}"""
 
 
+def retry_note(res):
+    """v6-od and later: what the app's own reply check found, and whether the
+    reply would have been replaced by a template (fallback) in the app."""
+    if "attempts" not in res:
+        return ""
+    parts = []
+    if res.get("first_problems"):
+        parts.append("<p class=warn>First reply refused by the app's check, retried: "
+                     + html.escape("; ".join(res["first_problems"])) + "</p>")
+    if res.get("fallback"):
+        parts.append("<p class=fail>Still failing after the retry, so the app would show "
+                     "the template instead: " + html.escape("; ".join(res.get("problems") or [])) + "</p>")
+    elif res.get("attempts", 1) > 1:
+        parts.append("<p class=ok>Second reply passed the app's check.</p>")
+    return "".join(parts)
+
+
 def block(d, keys):
     if not d:
         return "<p class=fail>no reply</p>"
@@ -162,6 +179,7 @@ def main():
                 f"<div class=cols><div class=col><h3>Claude (live today)</h3>{block(case['claude'], key_list)}</div>"
                 f"<div class=col><h3>On-device ({platform})</h3>{block(res.get('parsed'), key_list)}"
                 + (f"<p class=fail>{html.escape(str(res.get('error')))}</p>" if res.get('error') else "")
+                + retry_note(res)
                 + "</div></div><ul>"
                 + "".join(f"<li class={lvl}>{html.escape(msg)}</li>" for lvl, msg in checks)
                 + "</ul></div>")
@@ -169,12 +187,18 @@ def main():
                          "auto_fails": sum(1 for l, _ in checks if l == "fail"),
                          "auto_warns": sum(1 for l, _ in checks if l == "warn"),
                          "ms": res.get("ms", ""),
+                         "attempts": res.get("attempts", 1),
+                         "fallback": "y" if res.get("fallback") else "",
                          "tone_1to5": "", "basketball_sense_1to5": "", "would_ship_y_n": "", "notes": ""})
 
     times = [r["ms"] for r in rows if isinstance(r["ms"], int)]
+    retried = sum(1 for r in rows if r["attempts"] and int(r["attempts"]) > 1)
+    fell = sum(1 for r in rows if r["fallback"])
     summary = (f"<p>Model: {html.escape(meta.get('status', '?'))}. Checks: {totals['ok']} passed, "
                f"{totals['warn']} warnings, {totals['fail']} failures. "
-               + (f"Median time {sorted(times)[len(times)//2]} ms." if times else "") + "</p>"
+               + (f"Median time {sorted(times)[len(times)//2]} ms. " if times else "")
+               + (f"Retried {retried}, template fallback {fell}." if meta.get("prompt", "v3") not in ("v3", "v4-od", "v5-od") else "")
+               + "</p>"
                "<p>Score each case in scores.csv: tone 1 to 5, basketball sense 1 to 5, would you ship it (y/n). "
                "Pass bar: per-game insights you would ship; the player story graded honestly.</p>")
     (out / "review.html").write_text(
@@ -186,6 +210,7 @@ def main():
         w.writerows(rows)
     print(f"Wrote {out / 'review.html'} and {out / 'scores.csv'}")
     print(f"Checks: {totals['ok']} passed, {totals['warn']} warnings, {totals['fail']} failures")
+    print(f"Retried: {retried}. Template fallback: {fell}.")
 
 
 if __name__ == "__main__":

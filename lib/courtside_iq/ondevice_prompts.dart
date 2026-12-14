@@ -1,4 +1,4 @@
-// On-device insight prompts (local-first plan, LF5). Current: "v5-od".
+// On-device insight prompts (local-first plan, LF5). Current: "v6-od".
 //
 // How we got here, on Apple's on-device model with the same 25 cases:
 //   v3 (Claude's live prompts): warm, but the wrong tier in 2 of 20 games, a
@@ -10,10 +10,17 @@
 //     the efficiency number wrong whenever it turned it into words (4 of 20),
 //     quoted lines at the child, and wrote "no level was reached in any area"
 //     for a quiet game.
-//   v5-od (this file): the efficiency decimal is never shown to the model;
-//     facts are given in plain words; a worked example sets the voice; the
-//     closings that produced quotes and filler are gone; a quiet game is framed
-//     around something real that went well.
+//   v5-od: the efficiency decimal is never shown to the model; facts in plain
+//     words; a worked example sets the voice; a quiet game is framed around
+//     something real. Scored 8/20 games and 3/5 stories shippable. Still said
+//     untrue things in 3 games ("without scoring" on 17 points, effort with 0
+//     steals/blocks/rebounds, rebounds "rated Elite"), guessed pronouns, and
+//     leaned on stock phrases ("worth celebrating" 5 times).
+//   v6-od (this file): every reply is checked against the facts in code
+//     (ondevice_reply_check.dart) and retried once with the problems listed;
+//     stock phrases banned; the "worth celebrating" closing replaced; points
+//     stated apart from the efficiency level; the quiet-game positive picked in
+//     code; the growth area is never a strength the player already has.
 //
 // Unchanged from v4-od: the CODE decides every fact and every stored label
 // (highlight_metric, tier_context, trend_direction, strength_focus); the model
@@ -27,7 +34,7 @@ import 'game_row_meaning.dart' show cleanSummary;
 import 'insight_prompts.dart';
 import 'metrics_config.dart';
 
-const String kOnDevicePromptVersion = 'v5-od';
+const String kOnDevicePromptVersion = 'v6-od';
 
 String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
@@ -43,13 +50,15 @@ Rules:
 - Do not just list the facts. Say what the highlight means for the player's development, in plain words a parent understands.
 - Use the player's first name. Never use he, she, him, her, his, hers, they or them for the player.
 - Write to the parent. Never address the child, never use quotation marks.
-- Use the levels exactly as given (Solid, Good, Elite). Solid is the first level and is a good thing.
-- Mention at least one count from the facts (points, assists, steals, rebounds or blocks).
+- Use the levels exactly as given (Solid, Good, Elite). Solid is the first level and is a good thing. A level belongs to a whole area (Scoring efficiency, Playmaking, Effort + Disruption), never to one count like rebounds or steals. Never write "solid" in lowercase.
+- Only state what the facts say. Never say a player did not score if Points is above 0. Never describe effort or defense if steals, blocks and rebounds are all 0.
+- Mention at least one count from the facts (points, assists, steals, rebounds or blocks), with the exact number.
+- Plain, specific words. Never use: worth celebrating, shines, incredible, remarkable, exceptional, outstanding, proving.
 - Exactly 2 or 3 sentences. Never use em dashes.
 
 Example facts:
 - Player: Jamie, Forward, 11U-13U
-- Points: 9, and made good use of shot attempts: Good level
+- Points: 9 scored. Efficiency: made good use of shot attempts: Good level
 - Playmaking: 1 assist and 2 turnovers, not rated yet
 - Effort + Disruption: 3 steals, 1 block, 8 rebounds: Elite level
 - Highlight: Effort + Disruption, Elite level
@@ -61,8 +70,29 @@ Example summary: Eight rebounds and Elite effort''';
 const List<String> _gameClosings = [
   'End with one small, concrete thing to look for next game, tied to the highlight.',
   'End with what this game shows about where the player is growing.',
-  'End by naming one specific number from the facts that is worth celebrating, and why.',
+  'End with what one number from the facts means for the next step in the player\'s development.',
 ];
+
+/// For a game with no highlight: the one real positive the note is built
+/// around, picked in code. v5-od left the choice to the model, which
+/// described effort and disruption for a game with 0 steals, blocks and
+/// rebounds.
+String quietGamePositive(GameInsightInput g) {
+  final rebounds = g.offReb + g.defReb;
+  if (g.points > 0) return '${_count(g.points, 'point', 'points')} scored';
+  if (g.assist > 0) {
+    return '${_count(g.assist, 'assist', 'assists')}, setting up teammates';
+  }
+  if (rebounds > 0) return _count(rebounds, 'rebound', 'rebounds');
+  if (g.steal + g.block > 0) {
+    return '${_count(g.steal, 'steal', 'steals')} and ${_count(g.block, 'block', 'blocks')}';
+  }
+  final shots = g.fgAttempt + g.ftAttempt;
+  if (shots > 0) {
+    return '${_count(shots, 'shot attempt', 'shot attempts')}: kept looking for a shot';
+  }
+  return 'played the game; keep the note short and encouraging';
+}
 
 String _metricName(String key) => switch (key) {
   'ppsa' => 'Scoring efficiency',
@@ -97,13 +127,15 @@ String buildGameInsightOdPrompt(GameInsightInput g, {required String seed}) {
   final band = g.ageBand;
   final rebounds = g.offReb + g.defReb;
 
-  // Scoring: the level in words, never the efficiency decimal. The model
-  // mistranslated that number in 4 of 20 games.
+  // Scoring: the level in words, never the efficiency decimal (v4-od
+  // mistranslated it in 4 of 20 games). The points are stated on their own so
+  // "no level" is never read as "no scoring" (v5-od wrote "even without
+  // scoring" for a 17-point game with no age on file).
   final scoring = g.ppsaTierValue != null
       ? 'made good use of shot attempts: ${g.ppsaTierValue!.label} level'
       : band == null
-      ? 'no scoring level (age not known)'
-      : 'scoring efficiency not at a level yet';
+      ? 'no efficiency level, only because the age is not known'
+      : 'efficiency not at a level yet';
   final playmaking = g.astTovTierValue == null
       ? '${_count(g.assist, 'assist', 'assists')} and ${_count(g.turnover, 'turnover', 'turnovers')}, not rated yet'
       : '${_count(g.assist, 'assist', 'assists')} and ${_count(g.turnover, 'turnover', 'turnovers')}: ${g.astTovTierValue!.label} level';
@@ -117,7 +149,7 @@ String buildGameInsightOdPrompt(GameInsightInput g, {required String seed}) {
   final String summaryRule;
   if (highlight == null) {
     highlightLine =
-        'Highlight: a quieter game. Find one real positive in the facts above and build the note around it. '
+        'Highlight: a quieter game. Build the note around this real positive: ${quietGamePositive(g)}. '
         'Never mention levels that were not reached or what did not happen.';
     summaryRule = 'Warm and forward-looking. Never mention levels.';
   } else {
@@ -128,7 +160,7 @@ String buildGameInsightOdPrompt(GameInsightInput g, {required String seed}) {
 
   return '''Facts:
 - Player: ${g.firstName}${g.position == null ? '' : ', ${g.position}'}${band == null ? '' : ', $band'}
-- Points: ${g.points}, and $scoring
+- Points: ${g.points} scored. Efficiency: $scoring
 - Playmaking: $playmaking
 - Effort + Disruption: $effort
 - $highlightLine
@@ -177,7 +209,8 @@ Rules:
 - Use the player's first name. Never use he, she, him, her, his, hers, they or them for the player.
 - Levels are Solid, then Good, then Elite. Solid is the first level and is a good thing.
 - Frame the growth area as the next layer, never as a weakness. Never use: weak, poor, struggling, bad at, needs to.
-- Never use em dashes.
+- Plain, specific words. Never use: worth celebrating, shines, incredible, remarkable, exceptional, outstanding, proving. Never write "solid" in lowercase.
+- Never use em dashes. End every sentence with a period.
 
 Example facts:
 - Player: Jamie, Forward, 11U-13U
@@ -227,7 +260,10 @@ String _strengthWords(String s) => switch (s) {
   _ => 'consistency, showing up at a steady level game after game',
 };
 
-/// The one area to grow, also decided in code, and never the strength itself.
+/// The one area to grow, also decided in code: never the strength itself, and
+/// never an area already at Good. v5-od sent Riley (Effort + Disruption 12.1 a
+/// game, Good) "effort and disruption" as the area to grow, because it was the
+/// only area left.
 String growthAreaFor(PlayerInsightInput p, String strength) {
   final good = p.ppsaGamesAboveGood ?? 0;
   final astTov = p.rollingAstTovRatio;
@@ -237,7 +273,13 @@ String growthAreaFor(PlayerInsightInput p, String strength) {
   if (strength != 'scoring' && good < 3) {
     return 'scoring efficiency: shot selection, choosing good shots';
   }
-  return 'effort and disruption: steals, blocks and rebounds';
+  if (strength != 'disruption' &&
+      (p.rollingDisruptScore ?? 0) < kDisruptGoodMin) {
+    return 'effort and disruption: steals, blocks and rebounds';
+  }
+  // Everything is already at a good level: the next layer is creating more,
+  // not fixing anything.
+  return 'playmaking: creating more chances for teammates each game';
 }
 
 String _trendLine(String? t) => switch (t) {
@@ -258,12 +300,19 @@ String buildPlayerInsightOdPrompt(PlayerInsightInput p) {
 - Area to grow: ${growthAreaFor(p, strength)}
 
 Write:
-- headline: 3 to 6 words, specific to the strength, like a magazine headline. Not just a label.
+- headline: 3 to 6 words, specific to the strength, like a magazine headline. Never just the name of an area (not "Scoring Efficiency" or "Scoring Edge").
 - whats_working: 1 to 2 sentences, at most 35 words, on the main strength, using the evidence number and the trend clause. Use the first name.
 - needs_development: 1 sentence, at most 25 words, on the area to grow, framed as the next layer.
 - growth_edge: one sentence, at most 18 words, naming one in-game moment a parent can watch for that tests the area to grow.
 
 Return JSON: {"headline": "...", "whats_working": "...", "needs_development": "...", "growth_edge": "..."}''';
+}
+
+/// v5-od left the final period off some story fields; add it in code.
+String _endSentence(String s) {
+  final t = s.trimRight();
+  if (t.isEmpty || RegExp(r'[.!?]$').hasMatch(t)) return t;
+  return '$t.';
 }
 
 /// Reply -> stored shape. trend_direction and strength_focus come from code.
@@ -273,16 +322,18 @@ PlayerInsightResult parsePlayerInsightOdResponse(
 ) {
   final parsed = decodeInsightReply(raw);
   final edge = parsed['growth_edge'];
-  final working = stripEmDashes(parsed['whats_working']);
+  final working = _endSentence(stripEmDashes(parsed['whats_working']));
   if (working.trim().isEmpty) {
     throw const FormatException('reply has no whats_working');
   }
   return PlayerInsightResult(
     headline: stripEmDashes(parsed['headline']),
     whatsWorking: working,
-    needsDevelopment: stripEmDashes(parsed['needs_development']),
+    needsDevelopment: _endSentence(stripEmDashes(parsed['needs_development'])),
     trendDirection: p.trendDirectionPpsa ?? 'stable',
     strengthFocus: strengthFocusFor(p),
-    growthEdge: (edge == null || edge == '') ? null : stripEmDashes(edge),
+    growthEdge: (edge == null || edge == '')
+        ? null
+        : _endSentence(stripEmDashes(edge)),
   );
 }

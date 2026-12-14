@@ -11,13 +11,16 @@ import 'dart:io' show Platform;
 
 import '/courtside_iq/insight_prompts.dart';
 import '/courtside_iq/ondevice_prompts.dart';
+import '/courtside_iq/ondevice_reply_check.dart';
 import 'bakeoff_cases.dart';
 import 'ondevice_ai.dart';
 
 const bool kOnDeviceBakeoff = bool.fromEnvironment('ONDEVICE_BAKEOFF');
 
-/// Which prompts to test: 'v4-od' (default, on-device prompts) or 'v3'
-/// (Claude's live prompts, as in the first iPhone run).
+/// Which prompts to test: the current on-device prompts (default,
+/// [kOnDevicePromptVersion]) or 'v3' (Claude's live prompts, as in the first
+/// iPhone run). On-device replies are checked against the facts and retried
+/// once; v3 replies are not checked, so that run stays repeatable.
 const String kOnDeviceBakeoffPrompt = String.fromEnvironment(
   'ONDEVICE_PROMPT',
   defaultValue: kOnDevicePromptVersion,
@@ -106,11 +109,16 @@ Future<void> runOnDeviceBakeoff({
           : buildGameInsightUserPrompt(input),
       system: od ? kGameInsightOdSystemPrompt : kGameInsightSystemPrompt,
       ai: ai,
-      parse: (raw) =>
-          (od
-                  ? parseGameInsightOdResponse(raw, input)
-                  : parseGameInsightResponse(raw, input))
-              .toJson(),
+      parse: (raw) {
+        if (!od) {
+          return (
+            json: parseGameInsightResponse(raw, input).toJson(),
+            problems: const <String>[],
+          );
+        }
+        final r = parseGameInsightOdResponse(raw, input);
+        return (json: r.toJson(), problems: checkGameReply(r, input));
+      },
     );
   }
 
@@ -140,43 +148,83 @@ Future<void> runOnDeviceBakeoff({
           : buildPlayerInsightUserPrompt(input),
       system: od ? kPlayerInsightOdSystemPrompt : kPlayerInsightSystemPrompt,
       ai: ai,
-      parse: (raw) =>
-          (od
-                  ? parsePlayerInsightOdResponse(raw, input)
-                  : parsePlayerInsightResponse(raw))
-              .toJson(),
+      parse: (raw) {
+        if (!od) {
+          return (
+            json: parsePlayerInsightResponse(raw).toJson(),
+            problems: const <String>[],
+          );
+        }
+        final r = parsePlayerInsightOdResponse(raw, input);
+        return (json: r.toJson(), problems: checkPlayerReply(r, input));
+      },
     );
   }
   _say('DONE');
 }
 
+typedef _Checked = ({Map<String, Object?> json, List<String> problems});
+
+/// One case: generate, check, and if the check finds problems, retry once
+/// with them listed. A reply that still has problems is kept for the review
+/// page but marked `fallback`: in the app it would be replaced by a template
+/// (LF14) and never shown.
 Future<void> _runOne({
   required String id,
   required OnDeviceAiShape shape,
   required String system,
   required String prompt,
   required OnDeviceAi ai,
-  required Map<String, Object?> Function(String raw) parse,
+  required _Checked Function(String raw) parse,
 }) async {
   final watch = Stopwatch()..start();
   String? raw;
-  Map<String, Object?>? parsed;
+  _Checked? result;
+  List<String> firstProblems = const [];
+  String? firstRaw;
+  var attempts = 0;
   String? error;
   try {
+    attempts = 1;
     raw = await ai.generate(system: system, prompt: prompt, shape: shape);
-    parsed = parse(raw);
+    result = parse(raw);
+    if (result.problems.isNotEmpty) {
+      firstProblems = result.problems;
+      firstRaw = raw;
+      attempts = 2;
+      try {
+        final raw2 = await ai.generate(
+          system: system,
+          prompt: retryPrompt(prompt, result.problems),
+          shape: shape,
+        );
+        final second = parse(raw2);
+        raw = raw2;
+        result = second;
+      } catch (_) {
+        // Keep the first reply; it is still marked as needing the fallback.
+      }
+    }
   } catch (e) {
     error = '$e';
   }
   watch.stop();
+  final fallback = result != null && result.problems.isNotEmpty;
   _say(
-    '$id ${error == null ? 'ok' : 'FAILED'} in ${watch.elapsedMilliseconds} ms',
+    '$id ${error != null ? 'FAILED' : (fallback ? 'fallback' : 'ok')} '
+    'in ${watch.elapsedMilliseconds} ms ($attempts '
+    '${attempts == 1 ? 'try' : 'tries'})',
   );
   _emit(id, {
     'id': id,
     'ms': watch.elapsedMilliseconds,
     'raw': raw,
-    'parsed': parsed,
+    'parsed': result?.json,
     'error': error,
+    'attempts': attempts,
+    'first_problems': firstProblems,
+    'first_raw': firstRaw,
+    'problems': result?.problems ?? const <String>[],
+    'fallback': fallback,
   });
 }

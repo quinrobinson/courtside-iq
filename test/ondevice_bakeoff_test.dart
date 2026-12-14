@@ -34,6 +34,33 @@ class _FakeAi extends OnDeviceAi {
   }
 }
 
+/// Answers with the given replies in order.
+class _ScriptedAi extends OnDeviceAi {
+  _ScriptedAi(this.replies);
+  final List<String> replies;
+  final prompts = <String>[];
+
+  @override
+  Future<OnDeviceAiStatus> status() async =>
+      const OnDeviceAiStatus(true, 'available');
+
+  @override
+  Future<String> generate({
+    required String system,
+    required String prompt,
+    required OnDeviceAiShape shape,
+  }) async {
+    prompts.add(prompt);
+    return replies[prompts.length - 1];
+  }
+}
+
+const _oneGame = '''{"games":[
+ {"id":"g01","name":"Jo","position":"Guard","age_band":"11U-13U",
+  "stats":{"points":12,"fg_attempt":8,"ft_attempt":2,"assist":1,"turnover":1,
+   "steal":2,"block":0,"off_reb":1,"def_reb":2},"claude":{}}],
+"players":[]}''';
+
 const _cases = '''{"games":[
  {"id":"g01","name":"Jo","position":"Guard","age_band":"11U-13U",
   "stats":{"points":12,"fg_attempt":8,"ft_attempt":2,"assist":1,"turnover":1,
@@ -93,6 +120,49 @@ void main() {
     expect(g1['tier_context'], 'Elite');
     expect(_decode(lines, 'meta')['prompt'], 'v4-od');
     expect(_decode(lines, 'p01')['parsed']['trend_direction'], 'stable');
+  });
+
+  test('v6-od: a reply that fails the check is retried once, with the '
+      'problems listed', () async {
+    final ai = _ScriptedAi([
+      // First: says "without scoring" for a 12-point game, guesses "he".
+      '{"text":"Jo had 2 steals. Even without scoring, he kept working.",'
+          '"summary":"Busy night"}',
+      // Second: clean.
+      '{"text":"Jo scored 12 points, Elite level scoring efficiency. Making '
+          'shots count like that is a real step forward.",'
+          '"summary":"Twelve efficient points"}',
+    ]);
+    final lines = await _capture(
+      () => runOnDeviceBakeoff(
+        ai: ai,
+        casesJson: _oneGame,
+        promptVersion: 'v6-od',
+      ),
+    );
+    final g1 = _decode(lines, 'g01');
+    expect(g1['attempts'], 2);
+    expect(g1['fallback'], isFalse);
+    expect((g1['first_problems'] as List).join(), contains('scored 12'));
+    expect(ai.prompts.last, contains('Your last reply had these problems'));
+    expect(ai.prompts.last, contains('he'));
+    expect(g1['parsed']['text'], startsWith('Jo scored 12 points'));
+  });
+
+  test('v6-od: still failing after the retry is marked fallback', () async {
+    const bad = '{"text":"Jo had 2 steals. He was incredible.","summary":"x"}';
+    final ai = _ScriptedAi([bad, bad]);
+    final lines = await _capture(
+      () => runOnDeviceBakeoff(
+        ai: ai,
+        casesJson: _oneGame,
+        promptVersion: 'v6-od',
+      ),
+    );
+    final g1 = _decode(lines, 'g01');
+    expect(g1['attempts'], 2);
+    expect(g1['fallback'], isTrue);
+    expect(lines.any((l) => l.contains('g01 fallback')), isTrue);
   });
 
   test('stops cleanly when the phone cannot run the model', () async {

@@ -29,7 +29,7 @@ GameInsightInput _game({
 );
 
 void main() {
-  group('per-game v5-od', () {
+  group('per-game v6-od', () {
     test('states the computed tier, and the stored labels come from code', () {
       // 17 / (14 + 0.44 * 6) = 1.02: Good for 14U-18U. The first iPhone run
       // wrote "Solid" for exactly this game.
@@ -73,11 +73,29 @@ void main() {
       );
       expect(r.highlightMetric, isNull);
       expect(r.tierContext, isNull);
+      // v5-od let the model pick the positive and it invented effort; now
+      // code picks it: no points, assists, rebounds, steals or blocks, so
+      // the 9 shots.
+      expect(
+        buildGameInsightOdPrompt(g, seed: 'g14'),
+        contains('this real positive: 9 shot attempts'),
+      );
+      expect(quietGamePositive(_game(points: 0, ast: 0, stl: 0)), '5 rebounds');
+    });
+
+    test('the closing that produced "worth celebrating" is gone', () {
+      for (var i = 0; i < 50; i++) {
+        expect(gameClosingFor('g$i'), isNot(contains('celebrat')));
+      }
     });
 
     test('no age band: no tier claimed for scoring', () {
       final prompt = buildGameInsightOdPrompt(_game(band: null), seed: 'x');
-      expect(prompt, contains('no scoring level (age not known)'));
+      expect(
+        prompt,
+        contains('no efficiency level, only because the age is not known'),
+      );
+      expect(prompt, contains('Points: 17 scored.'));
       expect(prompt, isNot(contains('null')));
     });
 
@@ -98,7 +116,7 @@ void main() {
     });
   });
 
-  group('player story v5-od', () {
+  group('player story v6-od', () {
     PlayerInsightInput story({
       int good = 3,
       double astTov = 1.0,
@@ -149,6 +167,23 @@ void main() {
         growthAreaFor(story(good: 1, astTov: 2.5), 'playmaking'),
         startsWith('scoring'),
       );
+      // Strong everywhere (v5-od sent "effort and disruption" for a player
+      // averaging 12.1): the next layer is creating more, never a strength.
+      expect(
+        growthAreaFor(story(astTov: 4.7, disrupt: 12.1), 'scoring'),
+        'playmaking: creating more chances for teammates each game',
+      );
+    });
+
+    test('a missing final period is added in code', () {
+      final r = parsePlayerInsightOdResponse(
+        '{"headline":"Making shots count","whats_working":"Sam is steady",'
+        '"needs_development":"The next layer is passing.","growth_edge":"Watch the outlet"}',
+        story(),
+      );
+      expect(r.whatsWorking, 'Sam is steady.');
+      expect(r.needsDevelopment, 'The next layer is passing.');
+      expect(r.growthEdge, 'Watch the outlet.');
     });
 
     test('trend and strength labels come from code, not the reply', () {
