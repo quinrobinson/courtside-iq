@@ -34,6 +34,10 @@ final String _kSupabaseUrl =
 final String _kSupabaseAnonKey =
     _kUseTestSupabase ? _kTestSupabaseAnonKey : _kProdSupabaseAnonKey;
 
+/// Whether this build talks to the TEST project. Read by developer tools
+/// that must never touch prod (the local-first copy-down).
+bool get kUsingTestSupabase => _kUseTestSupabase;
+
 class SupaFlow {
   SupaFlow._();
 

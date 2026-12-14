@@ -11,6 +11,7 @@ import 'auth/supabase_auth/auth_util.dart';
 
 import 'package:path_provider/path_provider.dart';
 
+import '/backend/local/dev_copy_down.dart';
 import '/backend/local/local_first_flag.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/local_photo_ref.dart';
@@ -60,6 +61,8 @@ void main() async {
   // every launch because iOS can move the app's folder between versions.
   if (kLocalFirst) {
     localPhotoRoot = (await getApplicationDocumentsDirectory()).path;
+    // Developer only; does nothing in any other build. See the file.
+    await maybeRunDevCopyDown();
   }
 
   final appState = FFAppState(); // Initialize FFAppState
