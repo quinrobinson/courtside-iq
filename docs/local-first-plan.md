@@ -189,6 +189,32 @@ repository so it is built once, not built on Supabase and then rebuilt.
 - **D4. Does AI stay premium-only?** On-device insights cost us nothing, so they could become a
   free-tier draw. Product call, not technical.
 
+- **D5. Pricing: DECIDED 2026-12-14.** Free download + one-time lifetime unlock in-app purchase,
+  starting at $24.99. Not a paid-upfront app: Google Play does not allow a free app to become paid
+  without a new listing. Free tier (1 player, 3 games) stays as the try-before-you-buy. Subscriptions
+  are retired. Everyone who has ever paid gets lifetime for free.
+- **D6. Existing free (never-paid) users: OPEN.** Recommend they keep the free tier and see the new
+  one-time price, with a short "what's new" note. Alternative: grandfather every pre-switch install.
+
+## 6b. L6. Pricing switch (ships in the same release as local-first)
+- [ ] One non-consumable product (`courtside_lifetime`) in App Store Connect and Play Console,
+      attached to the existing `premium` entitlement in RevenueCat
+- [ ] Every current and past subscriber granted a lifetime promotional entitlement in RevenueCat
+      (about 9 customers: dashboard by hand, no script needed)
+- [ ] Figma: one-option paywall; one-time "You're set for life" message for past subscribers
+- [ ] Android: cancel active subscriptions server-side via Play Console so no one is charged again
+- [ ] iOS: Apple gives developers no way to cancel a subscription. The message must ask the parent
+      to cancel in Settings, with a button that opens the store's subscription page
+- [ ] Subscription products removed from sale once the release is at 100%
+
+Draft copy for past subscribers (to be finalized in Figma; no em dashes):
+> **You're set for life, {firstName's parent}**
+> Courtside IQ is now a one-time purchase, and since you subscribed, it is yours for life at no
+> cost. Thank you for being here early.
+> iOS: "Apple doesn't let us stop your subscription for you, so please cancel it in Settings.
+> You'll keep everything." [Manage subscription] [Got it]
+> Android: "We've cancelled your subscription, so you won't be charged again." [Got it]
+
 ## 8. Risks
 
 | Risk | Mitigation |
