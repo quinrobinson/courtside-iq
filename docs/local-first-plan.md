@@ -26,7 +26,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF6 | Propose the file-by-file plan for the data layer; you approve it (approved 2026-12-14, see §6 L1) | Both | | §6 L1 |
 | [ ] LF7 | Local database schema + switch (PR 1, in review: quinrobinson/courtside-iq#40) | Claude | LF6 | §6 L1 |
 | [ ] LF8 | Dart ports of the SQL triggers + parity tests (PR 2, in review: quinrobinson/courtside-iq#41) | Claude | LF7 | §2, §6 L1 |
-| [ ] LF9 | **→ (Claude)** Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. PR 3 reading: in review, #42. PR 4 saving: in review, #43. Next: PR 5 dev copy-down | Claude | LF8 | §6 L1 |
+| [ ] LF9 | **→ (Claude)** Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. All 5 PRs built: #40 schema, #41 math, #42 reading, #43 saving, #44 copy-down. Waiting on merge (in that order), then LF10 | Claude | LF8 | §6 L1 |
 | [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
 
 **Track C: designs (Figma file `uvHb6`, review area below the flows)**
@@ -280,6 +280,36 @@ repository so it is built once, not built on Supabase and then rebuilt.
 - **D6. Existing free (never-paid) users: DECIDED 2026-12-14.** No grandfathering. They keep the
   free tier (1 player, 3 games) and buy the lifetime unlock like any new parent. Only parents who
   have ever paid get lifetime for free.
+
+## LF10 device check: how to run it
+
+What it proves: with the switch on, every screen shows the same family the
+live app shows, read from and saved to the phone. Run it on a real phone
+plugged into the Mac, from Terminal in the repo folder.
+
+1. Merge #40 to #44 in order, then `git checkout main && git pull`.
+2. Point the app at TEST: in `lib/backend/supabase/supabase.dart` set
+   `_kUseTestSupabase = true`. Do not commit this change.
+3. Sign in once with the switch OFF, so the phone holds a test session:
+   `fvm flutter run`, sign in with your test account, then stop the app (q).
+4. Copy that account onto the phone and run local-first:
+   `fvm flutter run --dart-define=LOCAL_FIRST=true --dart-define=LOCAL_FIRST_COPY_DOWN=true`
+   The console prints `[copy-down] done: {players: N, games: N, ...}`.
+5. Stop, and run once more WITHOUT the copy switch, so your test saves are
+   not overwritten on the next launch:
+   `fvm flutter run --dart-define=LOCAL_FIRST=true`
+6. Walk every screen and compare with the live app (or a screenshot of it):
+   Today, Players list, a profile (Averages, Games, Development), Game
+   Detail incl. play-by-play, Games list, Edit Player, Teams, Tournaments.
+7. Save things: track and save a game with taps (undo one), add a player,
+   edit one, set a photo, add/remove a team and tournament, delete a game.
+   Each should appear at once and survive closing and reopening the app.
+8. Expected differences, not bugs: new games show no AI insight yet (LF13);
+   Menu items (account, feedback) still talk to Supabase.
+9. Set `_kUseTestSupabase` back to `false` (or `git checkout` the file).
+
+Report anything that looks or behaves differently; LF10 is done when nothing
+does.
 
 ## 6b. L6. Pricing switch (ships in the same release as local-first)
 - [ ] One non-consumable product (`courtside_lifetime`) in App Store Connect and Play Console,
