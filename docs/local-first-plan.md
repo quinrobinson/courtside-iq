@@ -208,7 +208,7 @@ repository so it is built once, not built on Supabase and then rebuilt.
 - [ ] Subscription products removed from sale once the release is at 100%
 
 Draft copy for past subscribers (to be finalized in Figma; no em dashes):
-> **You're set for life, {firstName's parent}**
+> **You're set for life**
 > Courtside IQ is now a one-time purchase, and since you subscribed, it is yours for life at no
 > cost. Thank you for being here early.
 > iOS: "Apple doesn't let us stop your subscription for you, so please cancel it in Settings.
