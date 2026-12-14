@@ -28,7 +28,7 @@ Both are in `.gitignore`.
    Terminal shows `[bakeoff-info] DONE` (a few minutes), then press Ctrl+C.
 5. Build the review page:
    `python3 scripts/bakeoff/score.py scripts/bakeoff/out/log.txt scripts/bakeoff/cases.json`
-   then `open scripts/bakeoff/out/ios-v4-od/review.html` (or `android-v4-od`).
+   then `open scripts/bakeoff/out/ios-v5-od/review.html` (or `android-v5-od`).
 6. Score each case in `scripts/bakeoff/out/<platform>/scores.csv` (opens in
    Numbers or Excel): tone 1 to 5, basketball sense 1 to 5, would ship y/n.
 7. Repeat steps 4 to 6 with the other phone (rename `log.txt` first, or it is
@@ -41,11 +41,11 @@ graded honestly; it is the harder job for a small model.
 
 ## Which prompts it tests
 
-By default the run uses the on-device prompts (`v4-od`, in
+By default the run uses the on-device prompts (`v5-od`, in
 `lib/courtside_iq/ondevice_prompts.dart`): the app works out every fact and
 label, the model writes only the sentences. To repeat the first run with
 Claude's live prompts, add `--dart-define=ONDEVICE_PROMPT=v3`. The review page
-lands in `scripts/bakeoff/out/<platform>-v4-od/` or `out/<platform>/` for v3.
+lands in `scripts/bakeoff/out/<platform>-v5-od/` or `out/<platform>/` for v3.
 
 ## If something goes wrong
 

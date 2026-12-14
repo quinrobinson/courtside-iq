@@ -25,6 +25,11 @@ BANNED = ["weak", "poor", "struggling", "bad at"]
 PRONOUN_START = re.compile(r"^(he|she|they|you)\b", re.I)
 # The app stores no gender, so any pronoun for the player is a guess.
 PRONOUNS = re.compile(r"\b(he|she|him|her|his|hers|they|them|their)\b", re.I)
+# The model only has a box score, so these describe things it cannot know.
+INVENTED = re.compile(r"\b(fast ?breaks?|final (minutes?|moments?|seconds?)|in the paint|perimeter|transition|moved|movement|focus(ed)?|attitude|under pressure|late in the game)\b", re.I)
+# Notes are written to the parent, never to the child.
+TO_CHILD = re.compile(r"[\"\u201c\u201d]|\byou(r|rs)?\b", re.I)
+STAT_SHEET = re.compile(r"\bachieved\b.*\blevel\b", re.I)
 NUMBER_WORDS = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|zero)\b", re.I)
 RISING = re.compile(r"\b(improv\w*|rising|rise|climb\w*|upward)\b", re.I)
 
@@ -68,6 +73,10 @@ def check_game(case, res):
     prons = sorted({m.lower() for m in PRONOUNS.findall(p["text"])})
     out.append(("ok" if not prons else "warn", "no guessed pronouns" + (f" ({', '.join(prons)})" if prons else "")))
     out.append(("ok" if NUMBER_WORDS.search(p["text"]) else "warn", "mentions a real number"))
+    inv = sorted({m[0].lower() for m in INVENTED.findall(p["text"])})
+    out.append(("ok" if not inv else "warn", "no invented game context" + (f" ({', '.join(inv)})" if inv else "")))
+    out.append(("ok" if not TO_CHILD.search(p["text"]) else "warn", "written to the parent (no quotes, no 'you')"))
+    out.append(("ok" if not STAT_SHEET.search(p["text"]) else "warn", "not stat-sheet phrasing ('achieved ... level')"))
     s = p.get("summary")
     if s is None:
         out.append(("warn", "summary missing or over 52 characters (the app derives one)"))

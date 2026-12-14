@@ -29,20 +29,17 @@ GameInsightInput _game({
 );
 
 void main() {
-  group('per-game v4-od', () {
+  group('per-game v5-od', () {
     test('states the computed tier, and the stored labels come from code', () {
       // 17 / (14 + 0.44 * 6) = 1.02: Good for 14U-18U. The first iPhone run
       // wrote "Solid" for exactly this game.
       final g = _game();
       final prompt = buildGameInsightOdPrompt(g, seed: 'g06');
-      expect(
-        prompt,
-        contains('1.02 points per shot attempt, Good level for 14U-18U'),
-      );
-      expect(
-        prompt,
-        contains('Highlight: Scoring efficiency at the Good level'),
-      );
+      expect(prompt, contains('made good use of shot attempts: Good level'));
+      // v4-od got this number wrong in words 4 of 20 times; v5 never sends it.
+      expect(prompt, isNot(contains('1.02')));
+      expect(prompt, contains('Points: '));
+      expect(prompt, contains('Highlight: Scoring efficiency, Good level'));
 
       final r = parseGameInsightOdResponse(
         '{"text":"Sam scored 17 — well done.","summary":"Sam efficient night.",'
@@ -68,7 +65,7 @@ void main() {
       );
       expect(
         buildGameInsightOdPrompt(g, seed: 'g14'),
-        contains('none of the three areas reached a level'),
+        contains('Never mention levels that were not reached'),
       );
       final r = parseGameInsightOdResponse(
         '{"text":"Sam kept at it.","summary":"x"}',
@@ -80,7 +77,7 @@ void main() {
 
     test('no age band: no tier claimed for scoring', () {
       final prompt = buildGameInsightOdPrompt(_game(band: null), seed: 'x');
-      expect(prompt, contains('age unknown, so no level'));
+      expect(prompt, contains('no scoring level (age not known)'));
       expect(prompt, isNot(contains('null')));
     });
 
@@ -101,7 +98,7 @@ void main() {
     });
   });
 
-  group('player story v4-od', () {
+  group('player story v5-od', () {
     PlayerInsightInput story({
       int good = 3,
       double astTov = 1.0,
@@ -130,7 +127,12 @@ void main() {
         final prompt = buildPlayerInsightOdPrompt(story());
         expect(prompt, contains('declining'));
         expect(prompt, contains('Do not say improving'));
-        expect(prompt, contains('Good or better in 3 of 5'));
+        expect(
+          prompt,
+          contains(
+            'Good or better scoring efficiency in 3 of the last 5 games',
+          ),
+        );
       },
     );
 
