@@ -133,7 +133,7 @@ Each item carries the usual three boxes: built, wired, device-verified.
       narrative graded honestly.
 - [ ] **S2 Device mix.** Pull device model distribution (App Store Connect > Analytics, Google Play
       Console > Statistics, grouped by device) to estimate % of users with a supported model.
-- [ ] **S3 Shared-player check.** Read-only query on prod: how many players are logged by more
+- [x] **S3 Shared-player check** (done 2026-12-14, see D3). Read-only query on prod: how many players are logged by more
       than one account. Decides whether sync is a must-have.
 
 ### L1. Local data layer (invisible to parents)
@@ -185,7 +185,13 @@ repository so it is built once, not built on Supabase and then rebuilt.
   behind it is friction with no payoff.
 - **D2. Fallback for unsupported phones: templates or stateless Claude?** Recommend templates
   (privacy story stays absolute). Revisit if S1/S2 show the gap is too big.
-- **D3. Two-parent sharing: drop, or add iCloud sync later?** Recommend decide after S3.
+- **D3. Two-parent sharing: DECIDED 2026-12-14, drop it.** Read-only prod check (aggregates only):
+  262 players across 172 accounts, 75 accounts have ever logged a game, 45 had a session in the
+  last 180 days. Zero children match on name + birth date across accounts. 3 match on full name;
+  in all 3 the second account logged 0 or 1 games, which reads as a parent re-signing up, not two
+  parents tracking together. Of 45 recently active accounts, 2 show more than one device type
+  (could be an iPad or an app update, cannot be told apart) and 0 span iOS and Android. No sync
+  in v1. Export/import covers moving phones. Revisit only if parents ask.
 - **D4. Does AI stay premium-only?** On-device insights cost us nothing, so they could become a
   free-tier draw. Product call, not technical.
 
