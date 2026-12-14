@@ -10,7 +10,8 @@
 // the recent-games list at once.
 
 import '/auth/supabase_auth/auth_util.dart';
-import '/backend/supabase/supabase.dart';
+import '/backend/local/app_row_source.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/game_detail_builder.dart';
 import '/courtside_iq/metrics_config.dart';
 import '/courtside_iq/today_builder.dart';
@@ -46,11 +47,15 @@ class TodayData {
 }
 
 class TodayRepository {
-  const TodayRepository();
+  const TodayRepository({RowSource? source}) : _source = source;
+
+  /// Where rows come from. Null means the app's source (appRowSource).
+  final RowSource? _source;
+  RowSource get _rows => _source ?? appRowSource;
 
   Future<TodayData> load() async {
     final uid = currentUserUid;
-    if (uid.isEmpty) {
+    if (!_rows.isLocal && uid.isEmpty) {
       return const TodayData(
         headerPlayers: [],
         recentGames: [],
@@ -58,13 +63,12 @@ class TodayRepository {
       );
     }
 
-    final profileRows = await SupaFlow.client
-        .from('player_profile_view')
-        .select(
-          'player_id, player_first_name, player_last_name, player_profile_pic, '
+    final profileRows = await _rows.select(RowQuery(
+      'player_profile_view',
+      'player_id, player_first_name, player_last_name, player_profile_pic, '
           'total_games, total_points, age_band',
-        )
-        .eq('user_id', uid) as List;
+      eq: {'user_id': uid},
+    ));
 
     if (profileRows.isEmpty) {
       return const TodayData(
@@ -74,16 +78,16 @@ class TodayRepository {
       );
     }
 
-    final gameRows = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select(
-          'player_id, game_id, created_at, first_name, last_name, '
+    final gameRows = await _rows.select(RowQuery(
+      'v_player_game_stats',
+      'player_id, game_id, created_at, first_name, last_name, '
           'player_profile_pic, opponent_team, points, fg_attempt, ft_attempt, '
           'off_reb, def_reb, assist, steal, turnover, block, '
           'game_insights_json',
-        )
-        .eq('user_id', uid)
-        .order('created_at', ascending: false) as List;
+      eq: {'user_id': uid},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     final headlines = await _loadHeadlines(profileRows);
 
@@ -129,11 +133,14 @@ class TodayRepository {
         .toList();
     if (ids.isEmpty) return const {};
 
-    final rows = await SupaFlow.client
-        .from('player_development_insights')
-        .select('player_id, insight_json')
-        .inFilter('player_id', ids)
-        .order('created_at', ascending: false) as List;
+    final rows = await _rows.select(RowQuery(
+      'player_development_insights',
+      'player_id, insight_json',
+      inColumn: 'player_id',
+      inValues: ids,
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     final out = <String, String>{};
     for (final r in rows) {

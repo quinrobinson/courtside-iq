@@ -12,7 +12,9 @@
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import 'birth_date_nudges.dart';
 import 'birth_date_prompt_service.dart';
 import 'birth_date_sheet.dart';
@@ -27,11 +29,12 @@ Future<void> maybePromptForBirthDate(BuildContext context) async {
     final userId = SupaFlow.client.auth.currentUser?.id;
     if (userId == null) return;
 
-    final rows = await SupaFlow.client
-        .from('players')
-        .select('id, first_name')
-        .eq('user_id', userId)
-        .filter('birth_date', 'is', null) as List;
+    final rows = await appRowSource.select(RowQuery(
+      'players',
+      'id, first_name',
+      eq: {'user_id': userId},
+      isNull: ['birth_date'],
+    ));
 
     for (final row in rows) {
       final playerId = row['id'] as String?;

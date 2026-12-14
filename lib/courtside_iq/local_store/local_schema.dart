@@ -180,6 +180,79 @@ const List<String> kLocalCreateStatements = [
     key   TEXT PRIMARY KEY NOT NULL,
     value TEXT
   )''',
+  // THE TWO VIEWS THE SCREENS READ (added in LF9, before version 1 shipped).
+  // Same names and columns as prod's, minus user_id, so the data files' mapping
+  // code reads either. Prod definitions read 2026-12-14.
+  //
+  // age_band mirrors get_age_band (20260721000000): NULL without a birth date,
+  // otherwise whole years as of today (UTC): up to 10, up to 13, older.
+  '''
+  CREATE VIEW player_profile_view AS
+  SELECT
+    p.id                          AS player_id,
+    p.first_name                  AS player_first_name,
+    p.last_name                   AS player_last_name,
+    p.player_position,
+    p.team_name,
+    p.player_profile_pic,
+    COALESCE(SUM(s.points), 0)        AS total_points,
+    COALESCE(SUM(s.fg_made), 0)       AS total_fg_made,
+    COALESCE(SUM(s.fg_attempt), 0)    AS total_fg_attempt,
+    COALESCE(SUM(s.two_made), 0)      AS total_two_made,
+    COALESCE(SUM(s.two_attempt), 0)   AS total_two_attempt,
+    COALESCE(SUM(s.three_made), 0)    AS total_three_made,
+    COALESCE(SUM(s.three_attempt), 0) AS total_three_attempt,
+    COALESCE(SUM(s.ft_made), 0)       AS total_ft_made,
+    COALESCE(SUM(s.ft_attempt), 0)    AS total_ft_attempt,
+    COALESCE(SUM(s.off_reb), 0)       AS total_off_reb,
+    COALESCE(SUM(s.def_reb), 0)       AS total_def_reb,
+    COALESCE(SUM(s.assist), 0)        AS total_assist,
+    COALESCE(SUM(s.steal), 0)         AS total_steal,
+    COALESCE(SUM(s.turnover), 0)      AS total_turnover,
+    COALESCE(SUM(s.block), 0)         AS total_block,
+    COALESCE(SUM(s.off_foul), 0)      AS total_off_foul,
+    COALESCE(SUM(s.def_foul), 0)      AS total_def_foul,
+    COUNT(DISTINCT s.game_id)         AS total_games,
+    p.birth_date,
+    CASE
+      WHEN p.birth_date IS NULL THEN NULL
+      WHEN (CAST(strftime('%Y', 'now') AS INTEGER)
+            - CAST(substr(p.birth_date, 1, 4) AS INTEGER)
+            - (strftime('%m-%d', 'now') < substr(p.birth_date, 6, 5))) <= 10
+        THEN '8U-10U'
+      WHEN (CAST(strftime('%Y', 'now') AS INTEGER)
+            - CAST(substr(p.birth_date, 1, 4) AS INTEGER)
+            - (strftime('%m-%d', 'now') < substr(p.birth_date, 6, 5))) <= 13
+        THEN '11U-13U'
+      ELSE '14U-18U'
+    END AS age_band
+  FROM players p
+  LEFT JOIN player_game_stats s ON s.player_id = p.id
+  GROUP BY p.id''',
+  // game_insights_json is the stored JSON; the text-only `game_insights` column
+  // prod also has is produced by LocalRowSource, since JSON functions are not
+  // guaranteed in every phone's SQLite.
+  '''
+  CREATE VIEW v_player_game_stats AS
+  SELECT
+    p.id AS player_id,
+    p.first_name,
+    p.last_name,
+    p.player_profile_pic,
+    g.id AS game_id,
+    g.created_at,
+    g.opponent_team,
+    g.player_team_name,
+    g.event_name,
+    g.event_type,
+    s.points, s.fg_made, s.fg_attempt, s.two_made, s.two_attempt,
+    s.three_made, s.three_attempt, s.ft_made, s.ft_attempt,
+    s.off_reb, s.def_reb, s.assist, s.steal, s.turnover, s.block,
+    s.off_foul, s.def_foul,
+    s.game_insights AS game_insights_json
+  FROM player_game_stats s
+  JOIN players p ON p.id = s.player_id
+  JOIN games g ON g.id = s.game_id''',
 ];
 
 /// Upgrade steps: `kLocalMigrations[n]` takes a database from version n-1 to n.
@@ -190,29 +263,30 @@ const Map<int, List<String>> kLocalMigrations = {};
 /// Open options for the local database. The app passes these to sqflite's
 /// factory; tests pass them to sqflite_common_ffi's, so both run the same code.
 OpenDatabaseOptions localOpenOptions() => OpenDatabaseOptions(
-      version: kLocalSchemaVersion,
-      // Foreign keys are OFF by default in SQLite and must be switched on for
-      // every connection, or none of the cascades above happen.
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: (db, version) async {
-        final batch = db.batch();
-        for (final sql in kLocalCreateStatements) {
-          batch.execute(sql);
-        }
-        await batch.commit(noResult: true);
-      },
-      onUpgrade: (db, from, to) async {
-        for (var v = from + 1; v <= to; v++) {
-          final steps = kLocalMigrations[v];
-          if (steps == null) {
-            throw StateError('No local migration to schema version $v');
-          }
-          for (final sql in steps) {
-            await db.execute(sql);
-          }
-        }
-      },
-      onDowngrade: (db, from, to) => throw StateError(
-          'Local database is version $from, newer than this app ($to). '
-          'Refusing to open it rather than lose data.'),
-    );
+  version: kLocalSchemaVersion,
+  // Foreign keys are OFF by default in SQLite and must be switched on for
+  // every connection, or none of the cascades above happen.
+  onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+  onCreate: (db, version) async {
+    final batch = db.batch();
+    for (final sql in kLocalCreateStatements) {
+      batch.execute(sql);
+    }
+    await batch.commit(noResult: true);
+  },
+  onUpgrade: (db, from, to) async {
+    for (var v = from + 1; v <= to; v++) {
+      final steps = kLocalMigrations[v];
+      if (steps == null) {
+        throw StateError('No local migration to schema version $v');
+      }
+      for (final sql in steps) {
+        await db.execute(sql);
+      }
+    }
+  },
+  onDowngrade: (db, from, to) => throw StateError(
+    'Local database is version $from, newer than this app ($to). '
+    'Refusing to open it rather than lose data.',
+  ),
+);

@@ -18,7 +18,9 @@
 import 'package:flutter/material.dart';
 
 import '/app_state.dart';
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import 'whats_new_sheet.dart';
 
 /// Whether to show the upgrade sheet, and how to remember it was shown.
@@ -49,9 +51,11 @@ class SupabaseWhatsNew2Policy implements WhatsNew2Policy {
     // Already shown on this device? Never query, never repeat.
     if (FFAppState().whatsNew2Seen(uid)) return false;
     try {
-      final rows =
-          await SupaFlow.client.from('players').select('id').eq('user_id', uid)
-              as List;
+      final rows = await appRowSource.select(RowQuery(
+        'players',
+        'id',
+        eq: {'user_id': uid},
+      ));
       // Existing users only. A player means they used the app before 2.0 and
       // have something to be reassured about. A player-less account is brand
       // new (first-run handles it) with nothing to reassure.
