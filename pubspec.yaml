@@ -161,6 +161,11 @@ dev_dependencies:
   lints: 4.0.0
   flutter_test:
     sdk: flutter
+  # Test-only: runs the real local database on a computer (local-first LF7).
+  # sqlite3 is held at 2.x because 3.x adds a native build hook, and a test
+  # tool has no business near the iOS/Android build.
+  sqflite_common_ffi: 2.3.4+4
+  sqlite3: ^2.9.0
 
 
 flutter_launcher_icons:
