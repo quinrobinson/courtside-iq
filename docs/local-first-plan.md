@@ -193,8 +193,9 @@ repository so it is built once, not built on Supabase and then rebuilt.
   starting at $24.99. Not a paid-upfront app: Google Play does not allow a free app to become paid
   without a new listing. Free tier (1 player, 3 games) stays as the try-before-you-buy. Subscriptions
   are retired. Everyone who has ever paid gets lifetime for free.
-- **D6. Existing free (never-paid) users: OPEN.** Recommend they keep the free tier and see the new
-  one-time price, with a short "what's new" note. Alternative: grandfather every pre-switch install.
+- **D6. Existing free (never-paid) users: DECIDED 2026-12-14.** No grandfathering. They keep the
+  free tier (1 player, 3 games) and buy the lifetime unlock like any new parent. Only parents who
+  have ever paid get lifetime for free.
 
 ## 6b. L6. Pricing switch (ships in the same release as local-first)
 - [ ] One non-consumable product (`courtside_lifetime`) in App Store Connect and Play Console,
