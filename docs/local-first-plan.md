@@ -15,16 +15,16 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [x] LF1 | Decide D1-D3, D5, D6 | You | | §7 |
-| [ ] LF2 | **→ (You)** Confirm D4: AI insights premium-only (default yes) | You | | §7 |
-| [ ] LF3 | Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
+| [x] LF2 | Confirm D4: AI insights premium-only (yes) | You | | §7 |
+| [ ] LF3 | **→ (You)** Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
 | [ ] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet) | Claude | | §6 L0 S1 |
 | [ ] LF5 | Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+, fill the scoring sheet | You | LF4 | §6 L0 S1 |
 
 **Track B: local data layer (parents see no change)**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF6 | **→ (Claude)** Propose the file-by-file plan for the data layer; you approve it | Both | | §6 L1 |
-| [ ] LF7 | Local schema + repository interfaces | Claude | LF6 | §6 L1 |
+| [x] LF6 | Propose the file-by-file plan for the data layer; you approve it (approved 2026-12-14, see §6 L1) | Both | | §6 L1 |
+| [ ] LF7 | **→ (Claude, in progress)** Local schema + repository interfaces | Claude | LF6 | §6 L1 |
 | [ ] LF8 | Dart ports of the SQL triggers + parity tests against SQL output | Claude | LF7 | §2, §6 L1 |
 | [ ] LF9 | Local implementations behind `kLocalFirst`, photos saved locally | Claude | LF8 | §6 L1 |
 | [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
@@ -191,6 +191,20 @@ Each item carries the usual three boxes: built, wired, device-verified.
 - [x] **S3 Shared-player check** (done 2026-12-14, see D3). Read-only query on prod: how many players are logged by more
       than one account. Decides whether sync is a must-have.
 
+### L1 approved plan (LF6, 2026-12-14)
+Branch `lf-local-data-layer`, five PRs, all behind `kLocalFirst` (off in release builds):
+1. Local DB: sqflite schema for players, games, player_game_stats, stat_events, player_teams,
+   game_events, player_development_insights, player_trend_snapshots. Reference lists bundled.
+2. Dart ports of compute_trend_snapshot and the stat_events rollup, with parity tests built from
+   real TEST-project games (read-only queries).
+3. Read side: local source behind each of the six repositories (public APIs unchanged).
+4. Write side: scattered direct writes consolidated, then given a local path (player CRUD, birth
+   date, game save, teams/events, allowance counts, photos to app documents).
+5. Dev-only copy-down from TEST Supabase to the local DB (reused by LF17 migration).
+Stays on Supabase until later steps: auth, account, feedback, AI insights (insights show their
+"not yet" state with the switch on until LF13). Approved new dev dependency: `sqflite_common_ffi`
+(tests only).
+
 ### L1. Local data layer (invisible to parents)
 - [ ] Local schema in sqflite mirroring the tables we actually read (players, games,
       player_game_stats, stat_events, game_events, teams, insights, snapshots)
@@ -251,9 +265,8 @@ repository so it is built once, not built on Supabase and then rebuilt.
   parents tracking together. Of 45 recently active accounts, 2 show more than one device type
   (could be an iPad or an app update, cannot be told apart) and 0 span iOS and Android. No sync
   in v1. Export/import covers moving phones. Revisit only if parents ask.
-- **D4. Does AI stay premium-only?** On-device insights cost us nothing, so they could become a
-  free-tier draw. Product call, not technical.
-
+- **D4. AI insights stay premium-only: DECIDED 2026-12-14.** They are the clearest reason to buy
+  the unlock. Free parents keep tracking and Growth IQ for 3 games.
 - **D5. Pricing: DECIDED 2026-12-14.** Free download + one-time lifetime unlock in-app purchase,
   starting at $24.99. Not a paid-upfront app: Google Play does not allow a free app to become paid
   without a new listing. Free tier (1 player, 3 games) stays as the try-before-you-buy. Subscriptions
