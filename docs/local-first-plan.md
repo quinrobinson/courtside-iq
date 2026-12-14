@@ -1,7 +1,62 @@
 # Courtside IQ: Local-First + On-Device AI Plan
 
-Status: **DRAFT for review** (2026-12-14). Nothing here is built. No code until the decisions in
-section 7 are made.
+Status: **Decisions made, build not started** (2026-12-14). Drive this plan with `/next`.
+
+## 0. Runbook (the single source of "what's next")
+
+Type `/next` in any Claude Code session. It reads this table, reports where we are, does the next
+Claude step (proposing a plan and waiting for approval before any code), or gives click-by-click
+steps for the next step that is yours. When a step is done it ticks the box and moves the arrows.
+
+Legend: `[x]` done, `[ ]` not done, **→** the next step for that owner. Owner is **Claude**, **You**,
+or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and C run in parallel.
+
+**Track A: decide and measure**
+| # | Step | Owner | Waits on | Detail |
+|---|---|---|---|---|
+| [x] LF1 | Decide D1-D3, D5, D6 | You | | §7 |
+| [ ] LF2 | **→ (You)** Confirm D4: AI insights premium-only (default yes) | You | | §7 |
+| [ ] LF3 | Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
+| [ ] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet) | Claude | | §6 L0 S1 |
+| [ ] LF5 | Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+, fill the scoring sheet | You | LF4 | §6 L0 S1 |
+
+**Track B: local data layer (parents see no change)**
+| # | Step | Owner | Waits on | Detail |
+|---|---|---|---|---|
+| [ ] LF6 | **→ (Claude)** Propose the file-by-file plan for the data layer; you approve it | Both | | §6 L1 |
+| [ ] LF7 | Local schema + repository interfaces | Claude | LF6 | §6 L1 |
+| [ ] LF8 | Dart ports of the SQL triggers + parity tests against SQL output | Claude | LF7 | §2, §6 L1 |
+| [ ] LF9 | Local implementations behind `kLocalFirst`, photos saved locally | Claude | LF8 | §6 L1 |
+| [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
+
+**Track C: designs (Figma file `uvHb6`, review area below the flows)**
+| # | Step | Owner | Waits on | Detail |
+|---|---|---|---|---|
+| [ ] LF11 | Draft frames: first run with no sign-in, "Bring over your games", export/import + backup reminder, one-option paywall, "You're set for life" message | Claude | LF2 | §6 L4, §6b |
+| [ ] LF12 | Review and approve the frames | You | LF11 | |
+
+**Track D: on-device insights**
+| # | Step | Owner | Waits on | Detail |
+|---|---|---|---|---|
+| [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel | Claude | LF5, LF9 | §3, §6 L2 |
+| [ ] LF14 | Template fallback library (Claude drafts, you approve the copy) | Both | LF9 | §4 |
+| [ ] LF15 | Device check: insights on a supported iPhone, a supported Pixel, and an unsupported phone | You | LF13, LF14 | §6 L2 |
+
+**Track E: migration, sign-in removal, pricing**
+| # | Step | Owner | Waits on | Detail |
+|---|---|---|---|---|
+| [ ] LF16 | Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat | You | LF12 | §6b |
+| [ ] LF17 | Build migration, remove sign-in, build new paywall and subscriber message | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
+| [ ] LF18 | Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy | Both | LF16, LF17 | §6 L3 |
+| [ ] LF19 | Grant lifetime to every past subscriber in RevenueCat (about 9) | You | LF18 | §6b |
+
+**Track F: release and sunset**
+| # | Step | Owner | Waits on | Detail |
+|---|---|---|---|---|
+| [ ] LF20 | Privacy policy, store privacy labels, store copy | Both | LF18 | §6 L5 |
+| [ ] LF21 | Submit, staged rollout, cancel Android subscriptions, remove subscriptions from sale at 100% | You | LF19, LF20 | §6b |
+| [ ] LF22 | Supabase read-only | Claude (with your approval for prod) | LF21 at 100% | §6 L5 |
+| [ ] LF23 | Shut Supabase down after the 6-month window | Both | LF22 + 6 months | §6 L5 |
 
 ## 1. The goal, in one paragraph
 
