@@ -18,7 +18,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF2 | Confirm D4: AI insights premium-only (yes) | You | | §7 |
 | [ ] LF3 | **→ (You)** Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
 | [x] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet). **Built: PR #45.** 20 games + 5 player stories from prod (anonymized, kept out of git: the repo is public). Prompts proven identical to the Edge Functions. Swift/Kotlin not yet compiled (no Xcode here). Prod has no 8U-10U cases. | Claude | | §6 L0 S1 |
-| [ ] LF5 | **→** Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+. **iPhone done 2026-12-14:** 25/25 ran, ~1.5 s per game, Swift confirmed compiling. Verdict: per-game close (~11/20 shippable), player story not (misstates trends). Not swappable with Claude's prompt as is; needs an on-device prompt (v4-od) where code supplies the facts. Details in the private testdata repo (`ios-findings.md`). **Pixel still to run.** | You | LF4 | §6 L0 S1 |
+| [ ] LF5 | **→** Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+. **iPhone done 2026-12-14** (v3, then on-device prompts v5-od, v6-od, v7-od, on PR #45). v7-od: 25/25 ran, median 1.4 s; every reply is checked against the facts in code, retried once, and replaced by the template if it still fails. No wrong fact reached a passing note; stories 5/5 passed the check first try (4/5 judged shippable); about 70% of games got a model note, the rest the template. **Decided 2026-12-15: both the player story and the per-game note run on the phone**, checked, with the template fallback (consistent with D2). v3 findings are in the private testdata repo; the scored v5-v7 review pages are local only (`scripts/bakeoff/out/`, never committed). **Pixel still to run.** | You | LF4 | §6 L0 S1 |
 
 **Track B: local data layer (parents see no change)**
 | # | Step | Owner | Waits on | Detail |
@@ -39,7 +39,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android) | Claude | LF5, LF9 | §3, §6 L2 |
-| [ ] LF14 | Template fallback library (Claude drafts, you approve the copy) | Both | LF9 | §4 |
+| [ ] LF14 | Template fallback library (Claude drafts, you approve the copy). Carries about 30% of per-game notes on supported phones (v7-od), not just unsupported ones, so it needs real variety | Both | LF9 | §4 |
 | [ ] LF15 | Device check: insights on a supported iPhone, a supported Pixel, and an unsupported phone | You | LF13, LF14 | §6 L2 |
 
 **Track E: migration, sign-in removal, pricing**
@@ -152,6 +152,13 @@ the mix.
 (Haiku-level task). They will be noticeably weaker than Sonnet on the narrative. Spike S1 measures
 this before we commit.
 
+**What S1 found on iPhone (2026-12-14, LF5):** the opposite of the expectation. With Claude's prompts
+the model got facts wrong in both insights. With on-device prompts where code supplies every fact,
+label and the story headline, the 5-game story became the stronger of the two (every story passed the
+fact check first try), and per-game notes plateaued at about half "would ship as written", with the
+misses vague rather than wrong. So the chain gains a step: every on-device reply is checked against the
+facts in code, retried once with the problems listed, and replaced by the template if it still fails.
+
 ## 5. What changes for parents (and what we protect)
 
 | Area | Today | Local-first | Experience change? |
@@ -220,6 +227,7 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
 - [ ] Template fallback library + deterministic picker
 - [ ] Post-processing ported: em-dash strip, `cleanSummary`, highlight-metric fallback
 - [ ] Availability handling: model downloading, Apple Intelligence off, unsupported device
+- [ ] Reply check + one retry + template on failure (`ondevice_reply_check.dart`, from LF5) on both insights
 
 ### L3. Migration for existing users (the risky part)
 - [ ] On first launch of the new version, a signed-in parent's data is downloaded once from
