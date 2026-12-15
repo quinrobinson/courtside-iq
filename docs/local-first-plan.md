@@ -18,7 +18,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF2 | Confirm D4: AI insights premium-only (yes) | You | | §7 |
 | [ ] LF3 | **→ (You)** Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
 | [x] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet). **Built: PR #45.** 20 games + 5 player stories from prod (anonymized, kept out of git: the repo is public). Prompts proven identical to the Edge Functions. Swift/Kotlin not yet compiled (no Xcode here). Prod has no 8U-10U cases. | Claude | | §6 L0 S1 |
-| [ ] LF5 | **→** Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+. **iPhone done 2026-12-14** (v3, then on-device prompts v5-od, v6-od, v7-od, on PR #45). v7-od: 25/25 ran, median 1.4 s; every reply is checked against the facts in code, retried once, and replaced by the template if it still fails. No wrong fact reached a passing note; stories 5/5 passed the check first try (4/5 judged shippable); about 70% of games got a model note, the rest the template. **Decided 2026-12-15: both the player story and the per-game note run on the phone**, checked, with the template fallback (consistent with D2). v3 findings are in the private testdata repo; the scored v5-v7 review pages are local only (`scripts/bakeoff/out/`, never committed). **Pixel still to run.** | You | LF4 | §6 L0 S1 |
+| [x] LF5 | Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+. **iPhone done 2026-12-14** (v3, then on-device prompts v5-od, v6-od, v7-od, on PR #45). v7-od: 25/25 ran, median 1.4 s; every reply is checked against the facts in code, retried once, and replaced by the template if it still fails. No wrong fact reached a passing note; stories 5/5 passed the check first try (4/5 judged shippable); about 70% of games got a model note, the rest the template. **Decided 2026-12-15: both the player story and the per-game note run on the phone**, checked, with the template fallback (consistent with D2). v3 findings are in the private testdata repo; the scored v5-v7 review pages are local only (`scripts/bakeoff/out/`, never committed). **Android decided 2026-12-15:** no supported Android phone on hand (the Galaxy A15 5G cannot run Gemini Nano), so Android gets the template notes for both insights, with the on-device model off, until Gemini Nano is tested on a supported phone (Pixel 9+ or Galaxy S24/S25 class) with the same 25 cases. | You | LF4 | §6 L0 S1 |
 
 **Track B: local data layer (parents see no change)**
 | # | Step | Owner | Waits on | Detail |
@@ -38,9 +38,9 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track D: on-device insights**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android) | Claude | LF5, LF9 | §3, §6 L2 |
+| [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android). On-device generation on iOS only; Android uses templates until its run passes (LF5) | Claude | LF5, LF9 | §3, §6 L2 |
 | [ ] LF14 | Template fallback library (Claude drafts, you approve the copy). Carries about 30% of per-game notes on supported phones (v7-od), not just unsupported ones, so it needs real variety | Both | LF9 | §4 |
-| [ ] LF15 | Device check: insights on a supported iPhone, a supported Pixel, and an unsupported phone | You | LF13, LF14 | §6 L2 |
+| [ ] LF15 | Device check: insights on a supported iPhone and an unsupported phone (Quin's Galaxy A15 5G: templates appear, no error, no blank space). A supported Android phone only once Android on-device is turned on | You | LF13, LF14 | §6 L2 |
 
 **Track E: migration, sign-in removal, pricing**
 | # | Step | Owner | Waits on | Detail |
