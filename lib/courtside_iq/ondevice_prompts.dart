@@ -1,4 +1,4 @@
-// On-device insight prompts (local-first plan, LF5). Current: "v6-od".
+// On-device insight prompts (local-first plan, LF5). Current: "v7-od".
 //
 // How we got here, on Apple's on-device model with the same 25 cases:
 //   v3 (Claude's live prompts): warm, but the wrong tier in 2 of 20 games, a
@@ -16,14 +16,22 @@
 //     untrue things in 3 games ("without scoring" on 17 points, effort with 0
 //     steals/blocks/rebounds, rebounds "rated Elite"), guessed pronouns, and
 //     leaned on stock phrases ("worth celebrating" 5 times).
-//   v6-od (this file): every reply is checked against the facts in code
+//   v6-od: every reply is checked against the facts in code
 //     (ondevice_reply_check.dart) and retried once with the problems listed;
 //     stock phrases banned; the "worth celebrating" closing replaced; points
 //     stated apart from the efficiency level; the quiet-game positive picked in
 //     code; the growth area is never a strength the player already has.
+//     iPhone: no wrong fact or guessed pronoun got through; 9/20 games and 4/5
+//     stories shippable; 8 template fallbacks, 4 of them stories refused only
+//     for a 2-word headline the model would not lengthen; "focus on" refused
+//     4 times needlessly; one note ended in a stray comma.
+//   v7-od (this file): code writes the story headline; "focus" is allowed;
+//     stray punctuation after the last sentence is dropped in code and stray
+//     punctuation inside the text is refused.
 //
 // Unchanged from v4-od: the CODE decides every fact and every stored label
-// (highlight_metric, tier_context, trend_direction, strength_focus); the model
+// (highlight_metric, tier_context, trend_direction, strength_focus, and from
+// v7-od the story headline); the model
 // only writes sentences; first name, never pronouns (the app stores no gender).
 // Replies come back in the v3 stored shapes, so nothing downstream changes.
 //
@@ -34,7 +42,7 @@ import 'game_row_meaning.dart' show cleanSummary;
 import 'insight_prompts.dart';
 import 'metrics_config.dart';
 
-const String kOnDevicePromptVersion = 'v6-od';
+const String kOnDevicePromptVersion = 'v7-od';
 
 String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
@@ -172,10 +180,15 @@ Write:
 Return JSON: {"text": "...", "summary": "..."}''';
 }
 
+/// Drops stray punctuation left after the last sentence. v6-od ended one note
+/// with "...consistency in scoring.  ," and the check let it through.
+String trimTrailingJunk(String s) =>
+    s.replaceFirst(RegExp(r'(?<=[.!?])[\s,;:]+$'), '').trimRight();
+
 /// Reply -> stored shape. The model's own labels, if any, are ignored.
 GameInsightResult parseGameInsightOdResponse(String raw, GameInsightInput g) {
   final parsed = decodeInsightReply(raw);
-  final text = stripEmDashes(parsed['text']);
+  final text = trimTrailingJunk(stripEmDashes(parsed['text']));
   if (text.trim().isEmpty) {
     throw const FormatException('reply has no text');
   }
@@ -218,7 +231,6 @@ Example facts:
 - Scoring efficiency trend: stable. Mention it in one short, gentle clause.
 - Area to grow: playmaking, reading when to pass and when to attack
 Example story:
-headline: Doing the work that wins games
 whats_working: Jamie's effort and disruption has averaged a Good level 10.5 across the last five games, and with scoring holding steady, that work is a dependable part of every game.
 needs_development: The next layer is playmaking: reading when to keep attacking and when a teammate is in a better spot.
 growth_edge: After Jamie grabs a rebound, watch whether the first look goes up the floor to a teammate.''';
@@ -282,6 +294,58 @@ String growthAreaFor(PlayerInsightInput p, String strength) {
   return 'playmaking: creating more chances for teammates each game';
 }
 
+/// Story headlines, written in code. v6-od asked the model for 3 to 6 words
+/// and got 2 ("Scoring Pattern", "Playmaking Pattern") in 9 of 10 tries, even
+/// after the retry named the problem: 4 of 5 stories fell back to the template
+/// over the headline alone. The headline only has to name the strength, which
+/// code already decides, so code writes it.
+///
+/// Sentence case, 3 to 6 words, no name, no level, no trend claim except in
+/// the "improving" list (the trend is about scoring efficiency, so only the
+/// scoring headlines use it).
+const Map<String, List<String>> kStoryHeadlines = {
+  'scoring': [
+    'Making good use of shots',
+    'Turning shots into points',
+    'A reliable scorer taking shape',
+  ],
+  'scoring_improving': [
+    'Making more of every shot',
+    'Shot choices paying off more',
+    'Scoring efficiency on the way up',
+  ],
+  'playmaking': [
+    'Setting teammates up to score',
+    'Creating for others, game after game',
+    'Taking care of the ball',
+  ],
+  'disruption': [
+    'Doing the work that wins games',
+    'Steals, blocks and rebounds add up',
+    'Effort that shows up every game',
+  ],
+  'consistency': [
+    'Showing up game after game',
+    'Building a steady base',
+    'Steady work, every game',
+  ],
+};
+
+/// The headline for one story: stable for the same [seed] (the player id in
+/// the app), varied across players.
+String storyHeadlineFor(PlayerInsightInput p, {String? seed}) {
+  final strength = strengthFocusFor(p);
+  final key = strength == 'scoring' && p.trendDirectionPpsa == 'improving'
+      ? 'scoring_improving'
+      : strength;
+  final options = kStoryHeadlines[key] ?? kStoryHeadlines['consistency']!;
+  var h = 0;
+  for (final c in (seed ?? p.firstName).codeUnits) {
+    h = (h * 31 + c) & 0x7fffffff;
+  }
+  return options[h % options.length];
+}
+
 String _trendLine(String? t) => switch (t) {
   'improving' =>
     'improving compared with the 5 games before. Mention it in one short clause.',
@@ -300,12 +364,11 @@ String buildPlayerInsightOdPrompt(PlayerInsightInput p) {
 - Area to grow: ${growthAreaFor(p, strength)}
 
 Write:
-- headline: 3 to 6 words, specific to the strength, like a magazine headline. Never just the name of an area (not "Scoring Efficiency" or "Scoring Edge").
 - whats_working: 1 to 2 sentences, at most 35 words, on the main strength, using the evidence number and the trend clause. Use the first name.
 - needs_development: 1 sentence, at most 25 words, on the area to grow, framed as the next layer.
 - growth_edge: one sentence, at most 18 words, naming one in-game moment a parent can watch for that tests the area to grow.
 
-Return JSON: {"headline": "...", "whats_working": "...", "needs_development": "...", "growth_edge": "..."}''';
+Return JSON: {"whats_working": "...", "needs_development": "...", "growth_edge": "..."}''';
 }
 
 /// v5-od left the final period off some story fields; add it in code.
@@ -315,11 +378,13 @@ String _endSentence(String s) {
   return '$t.';
 }
 
-/// Reply -> stored shape. trend_direction and strength_focus come from code.
+/// Reply -> stored shape. headline, trend_direction and strength_focus come
+/// from code; a headline in the reply is ignored.
 PlayerInsightResult parsePlayerInsightOdResponse(
   String raw,
-  PlayerInsightInput p,
-) {
+  PlayerInsightInput p, {
+  String? seed,
+}) {
   final parsed = decodeInsightReply(raw);
   final edge = parsed['growth_edge'];
   final working = _endSentence(stripEmDashes(parsed['whats_working']));
@@ -327,7 +392,7 @@ PlayerInsightResult parsePlayerInsightOdResponse(
     throw const FormatException('reply has no whats_working');
   }
   return PlayerInsightResult(
-    headline: stripEmDashes(parsed['headline']),
+    headline: storyHeadlineFor(p, seed: seed),
     whatsWorking: working,
     needsDevelopment: _endSentence(stripEmDashes(parsed['needs_development'])),
     trendDirection: p.trendDirectionPpsa ?? 'stable',

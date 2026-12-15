@@ -29,7 +29,7 @@ GameInsightInput _game({
 );
 
 void main() {
-  group('per-game v6-od', () {
+  group('per-game v7-od', () {
     test('states the computed tier, and the stored labels come from code', () {
       // 17 / (14 + 0.44 * 6) = 1.02: Good for 14U-18U. The first iPhone run
       // wrote "Solid" for exactly this game.
@@ -116,7 +116,7 @@ void main() {
     });
   });
 
-  group('player story v6-od', () {
+  group('player story v7-od', () {
     PlayerInsightInput story({
       int good = 3,
       double astTov = 1.0,
@@ -196,6 +196,41 @@ void main() {
       expect(r.whatsWorking, 'Sam, efficient.');
       expect(r.trendDirection, 'declining');
       expect(r.strengthFocus, 'scoring');
+      expect(r.headline, isNot('Sharp shooter'), reason: 'code writes it');
     });
+
+    test('code writes the headline: 3 to 6 words, from the strength', () {
+      // v6-od: the model wrote 2-word headlines in 9 of 10 tries.
+      for (final list in kStoryHeadlines.values) {
+        for (final h in list) {
+          final n = h.split(' ').length;
+          expect(n, inInclusiveRange(3, 6), reason: h);
+          expect(h, isNot(contains('—')));
+        }
+      }
+      final declining = storyHeadlineFor(story(), seed: 'p01');
+      expect(kStoryHeadlines['scoring'], contains(declining));
+      // Only an improving trend may get an "on the way up" headline.
+      expect(
+        kStoryHeadlines['scoring_improving'],
+        contains(storyHeadlineFor(story(trend: 'improving'), seed: 'p01')),
+      );
+      expect(
+        kStoryHeadlines['disruption'],
+        contains(storyHeadlineFor(story(good: 1, disrupt: 10.5))),
+      );
+      // Same player, same headline; the prompt no longer asks for one.
+      expect(storyHeadlineFor(story(), seed: 'p01'), declining);
+      expect(buildPlayerInsightOdPrompt(story()), isNot(contains('headline')));
+    });
+  });
+
+  test('stray punctuation after the last sentence is dropped (v7-od)', () {
+    expect(
+      trimTrailingJunk('Building consistency in scoring.  ,'),
+      'Building consistency in scoring.',
+    );
+    expect(trimTrailingJunk('Keep going.'), 'Keep going.');
+    expect(trimTrailingJunk('Mid, sentence'), 'Mid, sentence');
   });
 }

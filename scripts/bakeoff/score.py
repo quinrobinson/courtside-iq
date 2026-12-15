@@ -26,7 +26,7 @@ PRONOUN_START = re.compile(r"^(he|she|they|you)\b", re.I)
 # The app stores no gender, so any pronoun for the player is a guess.
 PRONOUNS = re.compile(r"\b(he|she|him|her|his|hers|they|them|their)\b", re.I)
 # The model only has a box score, so these describe things it cannot know.
-INVENTED = re.compile(r"\b(fast ?breaks?|final (minutes?|moments?|seconds?)|in the paint|perimeter|transition|moved|movement|focus(ed)?|attitude|under pressure|late in the game)\b", re.I)
+INVENTED = re.compile(r"\b(fast ?breaks?|final (minutes?|moments?|seconds?)|in the paint|perimeter|transition|moved|movement|stayed focused|attitude|under pressure|late in the game)\b", re.I)
 # Notes are written to the parent, never to the child.
 TO_CHILD = re.compile(r"[\"\u201c\u201d]|\byou(r|rs)?\b", re.I)
 STAT_SHEET = re.compile(r"\bachieved\b.*\blevel\b", re.I)

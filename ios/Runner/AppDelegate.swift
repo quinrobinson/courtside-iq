@@ -179,9 +179,8 @@ struct GameInsightOdOut {
 @available(iOS 26.0, *)
 @Generable
 struct PlayerInsightOdOut {
-  @Guide(description: "2 to 5 words naming the strength")
-  var headline: String
-
+  // No headline: from v7-od the app writes it (the model kept to this schema's
+  // old "2 to 5 words" guide over the prompt's 3 to 6).
   @Guide(description: "1 to 2 sentences, at most 35 words, on the main strength")
   var whats_working: String
 
@@ -193,7 +192,7 @@ struct PlayerInsightOdOut {
 
   var asDictionary: [String: Any] {
     [
-      "headline": headline, "whats_working": whats_working,
+      "whats_working": whats_working,
       "needs_development": needs_development, "growth_edge": growth_edge,
     ]
   }

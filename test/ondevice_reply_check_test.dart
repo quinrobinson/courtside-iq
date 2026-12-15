@@ -1,4 +1,4 @@
-// The v6-od reply check. Each failure here is a made-up game shaped like one
+// The on-device reply check (v6-od and later). Each failure here is a made-up game shaped like one
 // the v5-od iPhone run actually produced (the real cases stay out of this
 // public repo).
 
@@ -185,6 +185,41 @@ void main() {
       expect(problems.join(), contains('Good'));
     });
 
+    test('"focus on" as advice is allowed (v7-od)', () {
+      expect(
+        checkGameReply(
+          _reply(
+            'Sam had 4 assists, setting up teammates. Next game, focus on '
+            'keeping the ball moving.',
+          ),
+          _game(),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('stray punctuation inside the text is refused (v7-od)', () {
+      expect(
+        checkGameReply(
+          _reply('Sam had 4 assists , setting up teammates. Keep it going.'),
+          _game(),
+        ).join(),
+        contains('stray punctuation'),
+      );
+    });
+
+    test('a level with its name missing is refused (v6-od g16)', () {
+      expect(
+        checkGameReply(
+          _reply(
+            'Sam had 6 steals and a level effort and disruption. Keep it going.',
+          ),
+          _game(),
+        ).join(),
+        contains('ungrammatical'),
+      );
+    });
+
     test('one sentence is too few', () {
       expect(
         checkGameReply(_reply('Sam had 4 assists.'), _game()).join(),
@@ -198,13 +233,10 @@ void main() {
       expect(checkPlayerReply(_storyReply(), _story()), isEmpty);
     });
 
-    test('a two-word label headline is refused', () {
+    test('the headline is not checked: code writes it from v7-od', () {
       expect(
-        checkPlayerReply(
-          _storyReply(headline: 'Scoring Edge'),
-          _story(),
-        ).join(),
-        contains('3 to 6 words'),
+        checkPlayerReply(_storyReply(headline: 'Scoring Edge'), _story()),
+        isEmpty,
       );
     });
 

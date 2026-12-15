@@ -1,5 +1,5 @@
 // Checks an on-device reply against the facts it was written from
-// (local-first plan, LF5, prompts v6-od).
+// (local-first plan, LF5, prompts v6-od and later).
 //
 // Why: in the v5-od iPhone run the prompt was right but the model still said
 // things that were not true. "Even without scoring" for a 17-point game,
@@ -41,13 +41,19 @@ const List<String> kOnDeviceStockPhrases = [
   'a strong sign of growth',
 ];
 
-/// Game situations the model cannot know from a box score.
+/// Game situations the model cannot know from a box score. "focus" is not
+/// here: v6-od used it almost only as a verb ("Next game, focus on..."), which
+/// is fine, and refusing it caused 4 needless retries in 20 games.
 final _invented = RegExp(
   r'\b(fast ?breaks?|final (minutes?|moments?|seconds?)|in the paint|'
-  r'perimeter|backcourt|baseline|every possession|focus(ed)?|attitude|'
+  r'perimeter|backcourt|baseline|every possession|stayed focused|attitude|'
   r'under pressure|late in the game|crunch time)\b',
   caseSensitive: false,
 );
+
+/// Stray punctuation inside the text: a space before a comma, doubled
+/// punctuation, or a comma straight after a full stop.
+final _strayPunctuation = RegExp(r'\s[,;:.]|[,;:]{2}|[.!?]\s*[,;:]');
 
 /// "said there was no scoring" phrasings.
 final _noScoring = RegExp(
@@ -68,10 +74,13 @@ final _countPair = RegExp(
   caseSensitive: false,
 );
 
-/// Broken grammar seen in v5-od: "That 15 points", "trust in own ability".
+/// Broken grammar seen on the phone: "That 15 points", "trust in own ability"
+/// (v5-od), "and a level effort and disruption" (v6-od, a level with its
+/// name missing).
 final _badGrammar = RegExp(
   r'\b(that|this) \d+ (points|rebounds|assists|steals|blocks)\b'
-  r'|\b(in|of) own\b',
+  r'|\b(in|of) own\b'
+  r'|\ba level (effort|scoring|playmaking|disruption)\b',
   caseSensitive: false,
 );
 
@@ -129,6 +138,11 @@ List<String> _sharedChecks(String prose, {String? situational}) {
   if (_badGrammar.hasMatch(prose)) {
     problems.add(
       'A phrase is ungrammatical (like "That 15 points" or "in own").',
+    );
+  }
+  if (_strayPunctuation.hasMatch(prose)) {
+    problems.add(
+      'Has stray punctuation (like " ," or ",,"). Use normal punctuation.',
     );
   }
   return problems;
@@ -196,8 +210,8 @@ List<String> checkGameReply(GameInsightResult r, GameInsightInput g) {
 
 /// Problems in a player-story reply, or an empty list when it can be shown.
 List<String> checkPlayerReply(PlayerInsightResult r, PlayerInsightInput p) {
+  // The headline is written in code from v7-od, so it is not checked here.
   final prose = [
-    r.headline,
     r.whatsWorking,
     r.needsDevelopment,
     r.growthEdge ?? '',
@@ -207,10 +221,6 @@ List<String> checkPlayerReply(PlayerInsightResult r, PlayerInsightInput p) {
     situational: '${r.whatsWorking} ${r.needsDevelopment}',
   );
 
-  final hw = _words(r.headline);
-  if (hw < 3 || hw > 6) {
-    problems.add('The headline must be 3 to 6 words (this has $hw).');
-  }
   if (!r.whatsWorking.toLowerCase().contains(p.firstName.toLowerCase())) {
     problems.add('whats_working did not use the first name, ${p.firstName}.');
   }
