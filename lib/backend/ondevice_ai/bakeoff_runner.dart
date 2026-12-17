@@ -116,7 +116,7 @@ Future<void> runOnDeviceBakeoff({
             problems: const <String>[],
           );
         }
-        final r = parseGameInsightOdResponse(raw, input);
+        final r = parseGameInsightOdResponse(raw, input, seed: id);
         return (json: r.toJson(), problems: checkGameReply(r, input));
       },
     );

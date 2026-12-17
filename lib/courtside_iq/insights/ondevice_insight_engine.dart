@@ -85,7 +85,7 @@ class OnDeviceInsightEngine {
       system: kGameInsightOdSystemPrompt,
       prompt: buildGameInsightOdPrompt(g, seed: seed),
       shape: 'gameOd',
-      parse: (raw) => parseGameInsightOdResponse(raw, g),
+      parse: (raw) => parseGameInsightOdResponse(raw, g, seed: seed),
       check: (r) => checkGameReply(r, g),
     );
     if (r == null) return null;

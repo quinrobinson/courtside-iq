@@ -84,6 +84,31 @@ final _badGrammar = RegExp(
   caseSensitive: false,
 );
 
+/// The app's own area labels, which read as jargon to a parent (v7-od on the
+/// iPhone: "1 rebound in effort plus disruption").
+final _appLabels = RegExp(
+  r'\b(disrupt\w*|ppsa|ast ?/ ?tov|effort (plus|\+|and) )',
+  caseSensitive: false,
+);
+
+/// Writing as if the game were still going on. The note is read after the
+/// game (v7-od: "keep building on the small gains as the game continues").
+final _gameStillGoing = RegExp(
+  r'\b(as the game (continues|goes on|progresses|wears on)|'
+  r'rest of (the|this) game|later in (the|this) game|'
+  r'(second|first) half|(first|second|third|fourth) quarter)\b',
+  caseSensitive: false,
+);
+
+/// Counts belonging to each area, for the stay-on-the-highlight check.
+final _areaWords = {
+  'ast_tov': RegExp(r'\b(assists?|turnovers?)\b', caseSensitive: false),
+  'disrupt': RegExp(
+    r'\b(steals?|blocks?|rebounds?|boards)\b',
+    caseSensitive: false,
+  ),
+};
+
 int _words(String? s) =>
     (s ?? '').trim().isEmpty ? 0 : s!.trim().split(RegExp(r'\s+')).length;
 
@@ -198,6 +223,44 @@ List<String> checkGameReply(GameInsightResult r, GameInsightInput g) {
   for (final level in const ['Solid', 'Good', 'Elite']) {
     if (RegExp('\\b$level\\b').hasMatch(prose) && !reached.contains(level)) {
       problems.add('Said $level level, but no area reached $level this game.');
+    }
+  }
+
+  final labels = {
+    for (final m in _appLabels.allMatches(prose)) m.group(0)!.trim(),
+  };
+  if (labels.isNotEmpty) {
+    problems.add(
+      'Used app labels (${labels.join(', ')}). Say it in plain words: '
+      'scoring, setting up teammates, defense and hustle.',
+    );
+  }
+  if (_gameStillGoing.hasMatch(prose)) {
+    problems.add('Wrote as if the game were still going on. It is over.');
+  }
+
+  // Stay on the highlight: an area that reached no level is not mentioned
+  // when another area did (v7-od padded a 13-point game with "1 rebound").
+  final highlight = pickHighlightMetric(
+    ppsa: g.ppsaTierValue,
+    disrupt: g.disruptTierValue,
+    astTov: g.astTovTierValue,
+  );
+  if (highlight != null) {
+    final unrated = {
+      'ast_tov': g.astTovTierValue == null,
+      'disrupt': g.disruptTierValue == null,
+    };
+    for (final area in _areaWords.keys) {
+      if (unrated[area]! && _areaWords[area]!.hasMatch(r.text)) {
+        problems.add(
+          area == 'disrupt'
+              ? 'Mentioned steals, blocks or rebounds, which did not reach a '
+                    'level this game. Stay on the highlight.'
+              : 'Mentioned assists or turnovers, which did not reach a level '
+                    'this game. Stay on the highlight.',
+        );
+      }
     }
   }
 

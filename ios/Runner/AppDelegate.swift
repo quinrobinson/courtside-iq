@@ -170,10 +170,9 @@ struct GameInsightOdOut {
   @Guide(description: "2 to 3 sentences for the parent, using the player's first name and no pronouns")
   var text: String
 
-  @Guide(description: "Headline for a list of games, at most 40 characters, no name, no pronoun")
-  var summary: String
-
-  var asDictionary: [String: Any] { ["text": text, "summary": summary] }
+  // No summary: from v8-od the app writes it from the game's highlight (v7-od
+  // led a 13-point game with "1 rebound and effort").
+  var asDictionary: [String: Any] { ["text": text] }
 }
 
 @available(iOS 26.0, *)
