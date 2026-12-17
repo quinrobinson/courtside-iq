@@ -1,0 +1,886 @@
+{
+ "_about": "LF8 parity fixture. Every game with stat_events on the TEST project 2026-12-14, in tap order, with the player_game_stats totals Supabase derived from them. '!' in the source spec marked voided taps. Ids replaced.",
+ "games": [
+  {
+   "game": "e1",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "voided",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 6,
+    "fg_made": 2,
+    "fg_attempt": 3,
+    "two_made": 2,
+    "two_attempt": 2,
+    "three_made": 0,
+    "three_attempt": 1,
+    "ft_made": 2,
+    "ft_attempt": 3,
+    "off_reb": 1,
+    "def_reb": 1,
+    "assist": 1,
+    "steal": 1,
+    "turnover": 1,
+    "block": 0,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e2",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_missed",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 18,
+    "fg_made": 5,
+    "fg_attempt": 13,
+    "two_made": 4,
+    "two_attempt": 9,
+    "three_made": 1,
+    "three_attempt": 4,
+    "ft_made": 7,
+    "ft_attempt": 8,
+    "off_reb": 1,
+    "def_reb": 4,
+    "assist": 3,
+    "steal": 0,
+    "turnover": 3,
+    "block": 0,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e3",
+   "events": [
+    {
+     "type": "block",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "voided",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 0,
+    "fg_made": 0,
+    "fg_attempt": 0,
+    "two_made": 0,
+    "two_attempt": 0,
+    "three_made": 0,
+    "three_attempt": 0,
+    "ft_made": 0,
+    "ft_attempt": 0,
+    "off_reb": 0,
+    "def_reb": 0,
+    "assist": 0,
+    "steal": 0,
+    "turnover": 0,
+    "block": 1,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e4",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "block",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 7,
+    "fg_made": 3,
+    "fg_attempt": 6,
+    "two_made": 2,
+    "two_attempt": 4,
+    "three_made": 1,
+    "three_attempt": 2,
+    "ft_made": 0,
+    "ft_attempt": 0,
+    "off_reb": 0,
+    "def_reb": 2,
+    "assist": 2,
+    "steal": 0,
+    "turnover": 1,
+    "block": 1,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e5",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "block",
+     "status": "voided",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 5,
+    "fg_made": 2,
+    "fg_attempt": 3,
+    "two_made": 2,
+    "two_attempt": 2,
+    "three_made": 0,
+    "three_attempt": 1,
+    "ft_made": 1,
+    "ft_attempt": 1,
+    "off_reb": 0,
+    "def_reb": 0,
+    "assist": 1,
+    "steal": 1,
+    "turnover": 0,
+    "block": 0,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e6",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "block",
+     "status": "voided",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "voided",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 8,
+    "fg_made": 2,
+    "fg_attempt": 5,
+    "two_made": 2,
+    "two_attempt": 2,
+    "three_made": 0,
+    "three_attempt": 3,
+    "ft_made": 4,
+    "ft_attempt": 4,
+    "off_reb": 1,
+    "def_reb": 2,
+    "assist": 1,
+    "steal": 1,
+    "turnover": 0,
+    "block": 0,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e7",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "block",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 10,
+    "fg_made": 3,
+    "fg_attempt": 5,
+    "two_made": 1,
+    "two_attempt": 2,
+    "three_made": 2,
+    "three_attempt": 3,
+    "ft_made": 2,
+    "ft_attempt": 3,
+    "off_reb": 1,
+    "def_reb": 1,
+    "assist": 0,
+    "steal": 1,
+    "turnover": 1,
+    "block": 1,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e8",
+   "events": [
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "steal",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "block",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "block",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 6,
+    "fg_made": 2,
+    "fg_attempt": 6,
+    "two_made": 1,
+    "two_attempt": 3,
+    "three_made": 1,
+    "three_attempt": 3,
+    "ft_made": 1,
+    "ft_attempt": 3,
+    "off_reb": 2,
+    "def_reb": 2,
+    "assist": 2,
+    "steal": 2,
+    "turnover": 2,
+    "block": 2,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  },
+  {
+   "game": "e9",
+   "events": [
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "ft_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "three_missed",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "two_made",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "off_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "def_reb",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "assist",
+     "status": "confirmed",
+     "merged": false
+    },
+    {
+     "type": "turnover",
+     "status": "confirmed",
+     "merged": false
+    }
+   ],
+   "stats": {
+    "points": 17,
+    "fg_made": 7,
+    "fg_attempt": 10,
+    "two_made": 5,
+    "two_attempt": 6,
+    "three_made": 2,
+    "three_attempt": 4,
+    "ft_made": 1,
+    "ft_attempt": 2,
+    "off_reb": 2,
+    "def_reb": 1,
+    "assist": 2,
+    "steal": 0,
+    "turnover": 1,
+    "block": 0,
+    "off_foul": 0,
+    "def_foul": 0
+   }
+  }
+ ]
+}
