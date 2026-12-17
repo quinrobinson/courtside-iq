@@ -14,9 +14,12 @@
 // no field capturing one, and the rule is that the UI never displays a player
 // attribute it cannot collect. It is deliberately not ported.
 
+import 'dart:io' show File;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../../local_store/local_photo_ref.dart';
 
 import '../tokens/ci_colors.dart';
 import '../tokens/ci_metrics.dart';
@@ -103,17 +106,34 @@ class CiAvatar extends StatelessWidget {
     final rounded = shape == CiAvatarShape.rounded;
     final radius = rounded ? CiRadius.chipR : null;
 
-    final photo = imageUrl != null && imageUrl!.isNotEmpty
-        ? Image.network(
-            imageUrl!,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            // A broken photo URL must never blank the avatar - fall back to
-            // initials, which always work.
-            errorBuilder: (_, __, ___) => _initials(c),
-          )
-        : null;
+    // A photo saved on the phone (local-first) is a file, not a URL. One that
+    // cannot be resolved falls back to initials, like a broken URL does.
+    final localPath = localPhotoAbsolutePath(imageUrl);
+
+    final Widget? photo;
+    if (isLocalPhotoRef(imageUrl)) {
+      photo = localPath == null
+          ? null
+          : Image.file(
+              File(localPath),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _initials(c),
+            );
+    } else {
+      photo = imageUrl != null && imageUrl!.isNotEmpty
+          ? Image.network(
+              imageUrl!,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              // A broken photo URL must never blank the avatar - fall back to
+              // initials, which always work.
+              errorBuilder: (_, __, ___) => _initials(c),
+            )
+          : null;
+    }
 
     final child = photo == null
         ? _initials(c)

@@ -12,7 +12,11 @@
 // the rows match the ownership pattern the rest of the schema uses.
 
 import '/auth/supabase_auth/auth_util.dart';
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/event_types.dart';
 
 class PlayerTeam {
@@ -34,14 +38,19 @@ class PlayerEvent {
 }
 
 class TeamsEventsRepository {
-  const TeamsEventsRepository();
+  const TeamsEventsRepository({RowSource? source}) : _source = source;
+
+  /// Where rows come from. Null means the app's source (appRowSource).
+  final RowSource? _source;
+  RowSource get _rows => _source ?? appRowSource;
 
   Future<List<PlayerTeam>> loadTeams(String playerId) async {
-    final rows = await SupaFlow.client
-        .from('player_teams')
-        .select('id, team_name')
-        .eq('player_id', playerId)
-        .order('team_name') as List;
+    final rows = await _rows.select(RowQuery(
+      'player_teams',
+      'id, team_name',
+      eq: {'player_id': playerId},
+      orderBy: 'team_name',
+    ));
 
     return rows
         .map((r) => PlayerTeam(
@@ -53,6 +62,10 @@ class TeamsEventsRepository {
   }
 
   Future<void> addTeam(String playerId, String name) async {
+    if (kLocalFirst) {
+      await appLocalWriter.addTeam(playerId, name.trim());
+      return;
+    }
     await SupaFlow.client.from('player_teams').insert({
       'player_id': playerId,
       'user_id': currentUserUid,
@@ -61,15 +74,17 @@ class TeamsEventsRepository {
   }
 
   Future<void> removeTeam(int id) async {
+    if (kLocalFirst) return appLocalWriter.removeTeam(id);
     await SupaFlow.client.from('player_teams').delete().eq('id', id);
   }
 
   Future<List<PlayerEvent>> loadEvents(String playerId) async {
-    final rows = await SupaFlow.client
-        .from('game_events')
-        .select('id, event_name, event_type')
-        .eq('player_id', playerId)
-        .order('event_name') as List;
+    final rows = await _rows.select(RowQuery(
+      'game_events',
+      'id, event_name, event_type',
+      eq: {'player_id': playerId},
+      orderBy: 'event_name',
+    ));
 
     return rows
         .map((r) => PlayerEvent(
@@ -82,6 +97,10 @@ class TeamsEventsRepository {
   }
 
   Future<void> addEvent(String playerId, String name, EventType type) async {
+    if (kLocalFirst) {
+      await appLocalWriter.addTournament(playerId, name.trim(), type.stored);
+      return;
+    }
     await SupaFlow.client.from('game_events').insert({
       'player_id': playerId,
       'user_id': currentUserUid,
@@ -92,6 +111,7 @@ class TeamsEventsRepository {
   }
 
   Future<void> removeEvent(int id) async {
+    if (kLocalFirst) return appLocalWriter.removeTournament(id);
     await SupaFlow.client.from('game_events').delete().eq('id', id);
   }
 }

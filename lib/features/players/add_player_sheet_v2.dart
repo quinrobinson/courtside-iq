@@ -28,7 +28,12 @@
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/local_writer.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/design/components/ci_field.dart';
 import '/courtside_iq/design/components/ci_sheet.dart';
 import '/courtside_iq/design/tokens/ci_colors.dart';
@@ -86,10 +91,11 @@ class _AddPlayerSheetV2State extends State<AddPlayerSheetV2> {
 
   Future<void> _loadPositions() async {
     try {
-      final rows = await SupaFlow.client
-          .from('player_positions_list')
-          .select('position_name')
-          .order('id') as List;
+      final rows = await appRowSource.select(const RowQuery(
+        'player_positions_list',
+        'position_name',
+        orderBy: 'id',
+      ));
       if (!mounted) return;
       setState(() {
         _positions =
@@ -133,7 +139,8 @@ class _AddPlayerSheetV2State extends State<AddPlayerSheetV2> {
     });
 
     final userId = SupaFlow.client.auth.currentUser?.id;
-    if (userId == null) {
+    // The phone needs no account to save a player (local-first).
+    if (!kLocalFirst && userId == null) {
       setState(() {
         _saving = false;
         _error = 'You are signed out. Sign in and try again.';
@@ -144,16 +151,26 @@ class _AddPlayerSheetV2State extends State<AddPlayerSheetV2> {
     final last = _lastName.text.trim();
 
     try {
-      await SupaFlow.client.from('players').insert({
-        'first_name': _firstName.text.trim(),
-        if (last.isNotEmpty) 'last_name': last,
-        'player_position': _position,
-        'user_id': userId,
-        if (_birthDate != null) 'birth_date': _formatBirthDate(_birthDate!),
-      });
+      if (kLocalFirst) {
+        await appLocalWriter.addPlayer(
+          firstName: _firstName.text.trim(),
+          lastName: last.isEmpty ? null : last,
+          position: _position!,
+          birthDate: _birthDate == null ? null : _formatBirthDate(_birthDate!),
+        );
+      } else {
+        await SupaFlow.client.from('players').insert({
+          'first_name': _firstName.text.trim(),
+          if (last.isNotEmpty) 'last_name': last,
+          'player_position': _position,
+          'user_id': userId,
+          if (_birthDate != null) 'birth_date': _formatBirthDate(_birthDate!),
+        });
+      }
     } catch (e) {
       if (!mounted) return;
-      final refused = e.toString().contains('row-level security');
+      final refused = e is PlayerLimitRefusal ||
+          e.toString().contains('row-level security');
       setState(() {
         _saving = false;
         _error = refused

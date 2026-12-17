@@ -1,4 +1,6 @@
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '../models/player_insight.dart';
 
 class PlayerInsightService {
@@ -127,26 +129,25 @@ class PlayerInsightService {
   /// `generated_at_game_id` is what makes this checkable; it is NOT NULL on
   /// every insight row.
   Future<PlayerInsight?> readCached(String playerId) async {
-    final latest = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select('game_id')
-        .eq('player_id', playerId)
-        .order('created_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
+    final latest = await appRowSource.selectOne(RowQuery(
+      'v_player_game_stats',
+      'game_id',
+      eq: {'player_id': playerId},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     final latestGameId = latest?['game_id'] as String?;
     // No games means nothing could have been generated yet.
     if (latestGameId == null) return null;
 
-    final row = await SupaFlow.client
-        .from('player_development_insights')
-        .select('insight_json')
-        .eq('player_id', playerId)
-        .eq('generated_at_game_id', latestGameId)
-        .order('created_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
+    final row = await appRowSource.selectOne(RowQuery(
+      'player_development_insights',
+      'insight_json',
+      eq: {'player_id': playerId, 'generated_at_game_id': latestGameId},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
     if (row == null) return null;
 
     // A claim row carries a null insight_json: generation is in flight, not

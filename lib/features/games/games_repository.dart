@@ -12,7 +12,8 @@
 // carry a player name, so the join happens here.
 
 import '/auth/supabase_auth/auth_util.dart';
-import '/backend/supabase/supabase.dart';
+import '/backend/local/app_row_source.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/game_detail_builder.dart';
 import '/courtside_iq/games_list_builder.dart';
 import '/courtside_iq/metrics_config.dart';
@@ -30,36 +31,43 @@ class GamesData {
 }
 
 class GamesRepository {
-  const GamesRepository();
+  const GamesRepository({RowSource? source}) : _source = source;
+
+  /// Where rows come from. Null means the app's source (appRowSource).
+  final RowSource? _source;
+  RowSource get _rows => _source ?? appRowSource;
 
   Future<GamesData> load() async {
     final uid = currentUserUid;
-    if (uid.isEmpty) return const GamesData(roster: [], games: []);
+    if (!_rows.isLocal && uid.isEmpty) {
+      return const GamesData(roster: [], games: []);
+    }
 
-    final profileRows = await SupaFlow.client
-        .from('player_profile_view')
-        .select('player_id, player_first_name, player_profile_pic, age_band')
-        .eq('user_id', uid) as List;
+    final profileRows = await _rows.select(RowQuery(
+      'player_profile_view',
+      'player_id, player_first_name, player_profile_pic, age_band',
+      eq: {'user_id': uid},
+    ));
 
-    final gameRows = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select(
-          'game_id, player_id, created_at, opponent_team, '
+    final gameRows = await _rows.select(RowQuery(
+      'v_player_game_stats',
+      'game_id, player_id, created_at, opponent_team, '
           'points, off_reb, def_reb, assist, steal, turnover, block, '
           'fg_attempt, ft_attempt, game_insights_json',
-        )
-        .eq('user_id', uid)
-        .order('created_at', ascending: false) as List;
+      eq: {'user_id': uid},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     // Live games, by id. A SEPARATE query rather than altering
     // v_player_game_stats: that view is read by Today, the profile and the
     // Averages tab, and adding a column to serve one screen is a change to
     // all of them. There is at most one live game, so this is a tiny read.
-    final liveRows = await SupaFlow.client
-        .from('games')
-        .select('id')
-        .eq('user_id', uid)
-        .eq('game_live', true) as List;
+    final liveRows = await _rows.select(RowQuery(
+      'games',
+      'id',
+      eq: {'user_id': uid, 'game_live': true},
+    ));
     final liveIds = {
       for (final r in liveRows) r['id'] as String?,
     }..removeWhere((id) => id == null);

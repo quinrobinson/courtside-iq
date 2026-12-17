@@ -19,7 +19,8 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/auth/supabase_auth/auth_util.dart';
-import '/backend/supabase/supabase.dart';
+import '/backend/local/app_row_source.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
 import '/features/home/entitlement_status.dart';
 
@@ -58,17 +59,20 @@ Future<GameAllowance> loadGameAllowance() async {
 
   int? serverCount;
   String? firstName = cached?.playerFirstName;
-  if (uid.isNotEmpty) {
+  final source = appRowSource;
+  if (source.isLocal || uid.isNotEmpty) {
     try {
-      final rows = await SupaFlow.client
-          .from('games')
-          .select('id')
-          .eq('user_id', uid) as List;
+      final rows = await source.select(RowQuery(
+        'games',
+        'id',
+        eq: {'user_id': uid},
+      ));
       serverCount = rows.length;
-      final players = await SupaFlow.client
-          .from('players')
-          .select('first_name')
-          .eq('user_id', uid) as List;
+      final players = await source.select(RowQuery(
+        'players',
+        'first_name',
+        eq: {'user_id': uid},
+      ));
       firstName =
           players.length == 1 ? players.first['first_name'] as String? : null;
     } catch (_) {

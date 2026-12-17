@@ -10,13 +10,21 @@
 // second read is by primary key and returns one row.
 
 import '/auth/supabase_auth/auth_util.dart';
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/game_detail_builder.dart';
 import '/courtside_iq/metrics_config.dart';
 import '/courtside_iq/stat_event.dart';
 
 class GameDetailRepository {
-  const GameDetailRepository();
+  const GameDetailRepository({RowSource? source}) : _source = source;
+
+  /// Where rows come from. Null means the app's source (appRowSource).
+  final RowSource? _source;
+  RowSource get _rows => _source ?? appRowSource;
 
   /// Null when the game does not exist, or is not this user's.
   ///
@@ -24,22 +32,20 @@ class GameDetailRepository {
   /// way a row is not, and this screen is reached by id from three places.
   Future<GameDetailRow?> load(String gameId) async {
     final uid = currentUserUid;
-    if (uid.isEmpty || gameId.isEmpty) return null;
+    if ((!_rows.isLocal && uid.isEmpty) || gameId.isEmpty) return null;
 
-    final rows = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select(
-          'game_id, player_id, first_name, player_profile_pic, created_at, '
+    final rows = await _rows.select(RowQuery(
+      'v_player_game_stats',
+      'game_id, player_id, first_name, player_profile_pic, created_at, '
           'opponent_team, event_name, points, fg_made, fg_attempt, two_made, '
           'three_made, three_attempt, ft_made, ft_attempt, off_reb, def_reb, '
           'assist, steal, block, turnover, game_insights_json',
-        )
-        .eq('game_id', gameId)
-        .eq('user_id', uid)
-        .limit(1) as List;
+      eq: {'game_id': gameId, 'user_id': uid},
+      limit: 1,
+    ));
 
     if (rows.isEmpty) return null;
-    final r = rows.first as Map<String, dynamic>;
+    final r = rows.first;
 
     final playerId = r['player_id'] as String? ?? '';
     final band = await _ageBand(playerId, uid);
@@ -75,6 +81,10 @@ class GameDetailRepository {
 
   /// Deletes the game. The stats row goes with it via ON DELETE CASCADE.
   Future<void> remove(String gameId) async {
+    if (kLocalFirst) {
+      if (gameId.isNotEmpty) await appLocalWriter.deleteGame(gameId);
+      return;
+    }
     final uid = currentUserUid;
     if (uid.isEmpty || gameId.isEmpty) return;
     await SupaFlow.client
@@ -97,15 +107,15 @@ class GameDetailRepository {
   /// plays, and it can only do that if it knows which were voided.
   Future<List<StatEvent>> _events(String gameId) async {
     try {
-      final rows = await SupaFlow.client
-          .from('stat_events')
-          .select('event_type, sequence_no, recorded_at, status')
-          .eq('game_id', gameId)
-          .order('sequence_no') as List;
+      final rows = await _rows.select(RowQuery(
+        'stat_events',
+        'event_type, sequence_no, recorded_at, status',
+        eq: {'game_id': gameId},
+        orderBy: 'sequence_no',
+      ));
 
       return [
-        for (final raw in rows)
-          if (raw is Map<String, dynamic>) ?_event(raw),
+        for (final raw in rows) ?_event(raw),
       ];
     } catch (_) {
       return const [];
@@ -114,12 +124,12 @@ class GameDetailRepository {
 
   Future<AgeBand?> _ageBand(String playerId, String uid) async {
     if (playerId.isEmpty) return null;
-    final rows = await SupaFlow.client
-        .from('player_profile_view')
-        .select('age_band')
-        .eq('player_id', playerId)
-        .eq('user_id', uid)
-        .limit(1) as List;
+    final rows = await _rows.select(RowQuery(
+      'player_profile_view',
+      'age_band',
+      eq: {'player_id': playerId, 'user_id': uid},
+      limit: 1,
+    ));
     if (rows.isEmpty) return null;
     // Null for an unknown band since migration 20260721000000. Scoring
     // efficiency simply does not rate rather than being scored against an

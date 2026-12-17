@@ -10,8 +10,13 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'auth/supabase_auth/supabase_user_provider.dart';
 import 'auth/supabase_auth/auth_util.dart';
 
+import 'package:path_provider/path_provider.dart';
+
+import '/backend/local/dev_copy_down.dart';
+import '/backend/local/local_first_flag.dart';
 import '/backend/ondevice_ai/bakeoff_runner.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/local_photo_ref.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
 import '/features/auth/password_recovery_listener.dart';
 import '/features/auth/signup_confirmation_listener.dart';
@@ -54,6 +59,13 @@ void main() async {
   await environmentValues.initialize();
 
   await SupaFlow.initialize();
+  // Local-first only: where player photos saved on the phone live. Read at
+  // every launch because iOS can move the app's folder between versions.
+  if (kLocalFirst) {
+    localPhotoRoot = (await getApplicationDocumentsDirectory()).path;
+    // Developer only; does nothing in any other build. See the file.
+    await maybeRunDevCopyDown();
+  }
 
   final appState = FFAppState(); // Initialize FFAppState
   await appState.initializePersistedState();

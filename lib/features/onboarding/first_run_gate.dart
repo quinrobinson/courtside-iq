@@ -15,7 +15,9 @@
 import 'package:flutter/material.dart';
 
 import '/app_state.dart';
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/design/ci_theme.dart';
 import '/courtside_iq/design/tokens/ci_colors.dart';
 import 'first_run_flow.dart';
@@ -53,9 +55,11 @@ class SupabaseFirstRunPolicy implements FirstRunPolicy {
     // Already welcomed on this device? Never query, never repeat.
     if (FFAppState().firstRunSeen(uid)) return false;
     try {
-      final rows =
-          await SupaFlow.client.from('players').select('id').eq('user_id', uid)
-              as List;
+      final rows = await appRowSource.select(RowQuery(
+        'players',
+        'id',
+        eq: {'user_id': uid},
+      ));
       // Only a brand-new, player-less account is welcomed. Anyone with a
       // player already knows the app; Today's empty state covers the rest.
       final isNew = rows.isEmpty;
