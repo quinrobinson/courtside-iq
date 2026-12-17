@@ -1,4 +1,6 @@
+import '/backend/local/app_local_insights.dart';
 import '/backend/local/app_row_source.dart';
+import '/backend/local/local_first_flag.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/row_source.dart';
 import '../models/player_insight.dart';
@@ -67,13 +69,15 @@ class PlayerInsightService {
     final future = _invoke(playerId);
     _inFlight[playerId] = future;
 
-    return future.then((resp) {
-      _recent[playerId] = _CachedResponse(resp, DateTime.now());
-      return resp;
-    }).whenComplete(() {
-      // Failures are not memoized — a retry should genuinely retry.
-      _inFlight.remove(playerId);
-    });
+    return future
+        .then((resp) {
+          _recent[playerId] = _CachedResponse(resp, DateTime.now());
+          return resp;
+        })
+        .whenComplete(() {
+          // Failures are not memoized — a retry should genuinely retry.
+          _inFlight.remove(playerId);
+        });
   }
 
   /// Generate the narrative NOW, in the background, so the Development tab is
@@ -96,6 +100,13 @@ class PlayerInsightService {
   }
 
   Future<PlayerInsightResponse> _invoke(String playerId) async {
+    // Local-first (LF13): the phone's model writes the story and it is kept on
+    // the phone, with the same once-per-new-game rule the Edge Function has.
+    if (kLocalFirst) {
+      final local = await appLocalInsights.playerStory(playerId);
+      if (local == null) throw StateError('insight_unavailable');
+      return PlayerInsightResponse.fromJson(local);
+    }
     final res = await SupaFlow.client.functions.invoke(
       'generate-player-insight',
       body: {'player_id': playerId},
@@ -129,25 +140,29 @@ class PlayerInsightService {
   /// `generated_at_game_id` is what makes this checkable; it is NOT NULL on
   /// every insight row.
   Future<PlayerInsight?> readCached(String playerId) async {
-    final latest = await appRowSource.selectOne(RowQuery(
-      'v_player_game_stats',
-      'game_id',
-      eq: {'player_id': playerId},
-      orderBy: 'created_at',
-      ascending: false,
-    ));
+    final latest = await appRowSource.selectOne(
+      RowQuery(
+        'v_player_game_stats',
+        'game_id',
+        eq: {'player_id': playerId},
+        orderBy: 'created_at',
+        ascending: false,
+      ),
+    );
 
     final latestGameId = latest?['game_id'] as String?;
     // No games means nothing could have been generated yet.
     if (latestGameId == null) return null;
 
-    final row = await appRowSource.selectOne(RowQuery(
-      'player_development_insights',
-      'insight_json',
-      eq: {'player_id': playerId, 'generated_at_game_id': latestGameId},
-      orderBy: 'created_at',
-      ascending: false,
-    ));
+    final row = await appRowSource.selectOne(
+      RowQuery(
+        'player_development_insights',
+        'insight_json',
+        eq: {'player_id': playerId, 'generated_at_game_id': latestGameId},
+        orderBy: 'created_at',
+        ascending: false,
+      ),
+    );
     if (row == null) return null;
 
     // A claim row carries a null insight_json: generation is in flight, not
