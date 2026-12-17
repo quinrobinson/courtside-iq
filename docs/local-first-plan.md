@@ -16,7 +16,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 |---|---|---|---|---|
 | [x] LF1 | Decide D1-D3, D5, D6 | You | | §7 |
 | [x] LF2 | Confirm D4: AI insights premium-only (yes) | You | | §7 |
-| [ ] LF3 | **→ (You)** Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
+| [ ] LF3 | Pull device mix from App Store Connect and Play Console | You | | §6 L0 S2 |
 | [x] LF4 | Write the model bake-off kit (prompts, 20 anonymized test games, scoring sheet). **Built: PR #45.** 20 games + 5 player stories from prod (anonymized, kept out of git: the repo is public). Prompts proven identical to the Edge Functions. Swift/Kotlin not yet compiled (no Xcode here). Prod has no 8U-10U cases. | Claude | | §6 L0 S1 |
 | [x] LF5 | Run the bake-off on an iPhone 15 Pro+ and a Pixel 9+. **iPhone done 2026-12-14** (v3, then on-device prompts v5-od, v6-od, v7-od, on PR #45). v7-od: 25/25 ran, median 1.4 s; every reply is checked against the facts in code, retried once, and replaced by the template if it still fails. No wrong fact reached a passing note; stories 5/5 passed the check first try (4/5 judged shippable); about 70% of games got a model note, the rest the template. **Decided 2026-12-15: both the player story and the per-game note run on the phone**, checked, with the template fallback (consistent with D2). v3 findings are in the private testdata repo; the scored v5-v7 review pages are local only (`scripts/bakeoff/out/`, never committed). **Android decided 2026-12-15:** no supported Android phone on hand (the Galaxy A15 5G cannot run Gemini Nano), so Android gets the template notes for both insights, with the on-device model off, until Gemini Nano is tested on a supported phone (Pixel 9+ or Galaxy S24/S25 class) with the same 25 cases. | You | LF4 | §6 L0 S1 |
 
@@ -24,10 +24,10 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [x] LF6 | Propose the file-by-file plan for the data layer; you approve it (approved 2026-12-14, see §6 L1) | Both | | §6 L1 |
-| [ ] LF7 | Local database schema + switch (PR 1, in review: quinrobinson/courtside-iq#40) | Claude | LF6 | §6 L1 |
-| [ ] LF8 | Dart ports of the SQL triggers + parity tests (PR 2, in review: quinrobinson/courtside-iq#41) | Claude | LF7 | §2, §6 L1 |
-| [ ] LF9 | **→ (Claude)** Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. All 5 PRs built: #40 schema, #41 math, #42 reading, #43 saving, #44 copy-down. Waiting on merge (in that order), then LF10 | Claude | LF8 | §6 L1 |
-| [ ] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
+| [x] LF7 | Local database schema + switch (PR 1, merged 2026-12-17: quinrobinson/courtside-iq#40) | Claude | LF6 | §6 L1 |
+| [x] LF8 | Dart ports of the SQL triggers + parity tests (PR 2, merged 2026-12-17: quinrobinson/courtside-iq#41) | Claude | LF7 | §2, §6 L1 |
+| [x] LF9 | Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. All 5 PRs merged into main 2026-12-17, in order: #40 schema, #41 math, #42 reading, #43 saving, #44 copy-down. main then equalled the old top of the stack, which passed 1,045 tests | Claude | LF8 | §6 L1 |
+| [ ] LF10 | **→ (You)** Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
 
 **Track C: designs (Figma file `uvHb6`, review area below the flows)**
 | # | Step | Owner | Waits on | Detail |
@@ -38,7 +38,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track D: on-device insights**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android). On-device generation on iOS only; Android uses templates until its run passes (LF5) | Claude | LF5, LF9 | §3, §6 L2 |
+| [ ] LF13 | **→ (Claude)** Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android). On-device generation on iOS only; Android uses templates until its run passes (LF5) | Claude | LF5, LF9 | §3, §6 L2 |
 | [ ] LF14 | Template fallback library (Claude drafts, you approve the copy). Carries about 30% of per-game notes on supported phones (v7-od), not just unsupported ones, so it needs real variety | Both | LF9 | §4 |
 | [ ] LF15 | Device check: insights on a supported iPhone and an unsupported phone (Quin's Galaxy A15 5G: templates appear, no error, no blank space). A supported Android phone only once Android on-device is turned on | You | LF13, LF14 | §6 L2 |
 
@@ -213,13 +213,13 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
 (tests only).
 
 ### L1. Local data layer (invisible to parents)
-- [ ] Local schema in sqflite mirroring the tables we actually read (players, games,
+- [x] Local schema in sqflite mirroring the tables we actually read (players, games,
       player_game_stats, stat_events, game_events, teams, insights, snapshots)
-- [ ] Repository interfaces extracted; `Supabase*` and `Local*` implementations side by side
-- [ ] Dart ports of the SQL triggers (table in section 2), pure Dart in `lib/courtside_iq/`
-- [ ] **Parity tests:** fixture games produce identical snapshots/rollups in Dart and in SQL
-- [ ] Photos saved to app documents instead of Storage
-- [ ] Debug flag `kLocalFirst` switches implementations; app behaves identically either way
+- [x] Repository interfaces extracted; `Supabase*` and `Local*` implementations side by side
+- [x] Dart ports of the SQL triggers (table in section 2), pure Dart in `lib/courtside_iq/`
+- [x] **Parity tests:** fixture games produce identical snapshots/rollups in Dart and in SQL
+- [x] Photos saved to app documents instead of Storage
+- [ ] Debug flag `kLocalFirst` switches implementations; app behaves identically either way (built; the "identically" part is checked on a phone in LF10)
 
 ### L2. On-device insights
 - [ ] Prompt builders ported from the Edge Functions to Dart (`lib/courtside_iq/insights/`)
