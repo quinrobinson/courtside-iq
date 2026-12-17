@@ -1,4 +1,5 @@
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '/backend/local/dev_copy_down.dart';
 import '/backend/local/local_first_flag.dart';
+import '/backend/ondevice_ai/bakeoff_runner.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/local_photo_ref.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
@@ -117,6 +119,12 @@ void main() async {
     ],
     child: MyApp(),
   ));
+
+  // Local-first LF4, developer only: run the on-device AI test cases in the
+  // background and print the results for scripts/bakeoff/score.py.
+  if (kDebugMode && kOnDeviceBakeoff) {
+    runOnDeviceBakeoff();
+  }
 }
 
 class MyApp extends StatefulWidget {

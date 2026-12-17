@@ -1,7 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.mycompany.courtsideiq">
     <!-- Flutter needs it to communicate with the running application
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- On-device AI test (local-first LF4): the ML Kit Prompt API library
+         declares Android 8 (API 26) as its minimum, while the app supports 7
+         (API 24). This lets debug builds include it anyway; OnDeviceAi.kt
+         refuses to call it below API 26. Release builds do not include the
+         library at all. If the build names another package here, add it. -->
+    <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.prompt,com.google.mlkit.genai.common" />
 </manifest>
