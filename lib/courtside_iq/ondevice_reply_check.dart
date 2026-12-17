@@ -317,6 +317,17 @@ List<String> checkPlayerReply(PlayerInsightResult r, PlayerInsightInput p) {
     }
   }
 
+  // v9-od: "Effort and disruption have averaged a Good level 10.5".
+  final labels = {
+    for (final m in _appLabels.allMatches(prose)) m.group(0)!.trim(),
+  };
+  if (labels.isNotEmpty) {
+    problems.add(
+      'Used app labels (${labels.join(', ')}). Say it in plain words: '
+      'scoring, playmaking, defense and hustle.',
+    );
+  }
+
   final trend = p.trendDirectionPpsa ?? 'stable';
   if (trend != 'improving' &&
       RegExp(

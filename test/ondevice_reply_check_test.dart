@@ -3,6 +3,7 @@
 // public repo).
 
 import 'package:courtside_i_q/courtside_iq/insight_prompts.dart';
+import 'package:courtside_i_q/courtside_iq/ondevice_prompts.dart';
 import 'package:courtside_i_q/courtside_iq/ondevice_reply_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,6 +73,34 @@ PlayerInsightResult _storyReply({
 );
 
 void main() {
+  group('story app labels (v10-od)', () {
+    test('a story quoting the disruption score is refused', () {
+      // The v9-od iPhone run wrote exactly this.
+      final problems = checkPlayerReply(
+        _storyReply(
+          working:
+              'Sam has shown a Good level scoring efficiency in 4 of the last '
+              '5 games. Effort and disruption have averaged a Good level 10.5 '
+              'across the last five games.',
+        ),
+        _story(),
+      );
+      expect(problems.join(), contains('Used app labels'));
+    });
+
+    test('the story prompt names no app label and no raw score', () {
+      final s = _story();
+      for (final focus in ['scoring', 'playmaking', 'disruption', 'other']) {
+        expect(strengthEvidenceFor(s, focus), isNot(contains('isruption')));
+      }
+      expect(growthAreaFor(s, 'scoring'), isNot(contains('isruption')));
+      expect(
+        kPlayerInsightOdSystemPrompt,
+        isNot(contains('Effort + Disruption')),
+      );
+    });
+  });
+
   group('per-game reply check', () {
     test('a clean reply passes', () {
       final problems = checkGameReply(
