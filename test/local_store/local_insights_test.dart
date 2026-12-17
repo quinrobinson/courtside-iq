@@ -130,16 +130,16 @@ void main() {
       );
     });
 
-    test(
-      'no model on the phone: nothing stored, the column stays empty',
-      () async {
-        available = false;
-        final maya = await addMaya();
-        await saveGame(maya, 'g1', 1);
-        expect(await insights().writeGameInsight('s_g1'), isFalse);
-        expect(await storedNote('g1'), isNull);
-      },
-    );
+    test('no model on the phone: the template note is stored', () async {
+      available = false;
+      final maya = await addMaya();
+      await saveGame(maya, 'g1', 1);
+      expect(await insights().writeGameInsight('s_g1'), isTrue);
+      final note = (await storedNote('g1'))!;
+      expect(note['model'], 'template');
+      expect(note['text'], contains('Maya'));
+      expect(calls, 0);
+    });
 
     test(
       'under the shot minimum the placeholder is stored, no model',
@@ -188,18 +188,16 @@ void main() {
       expect(await db.query('player_development_insights'), hasLength(2));
     });
 
-    test(
-      'a story that cannot be written returns null and stores nothing',
-      () async {
-        final maya = await addMaya();
-        for (var i = 1; i <= 5; i++) {
-          await saveGame(maya, 'g$i', i);
-        }
-        available = false;
-        expect(await insights().playerStory(maya), isNull);
-        expect(await db.query('player_development_insights'), isEmpty);
-      },
-    );
+    test('no model on the phone: the template story is stored', () async {
+      final maya = await addMaya();
+      for (var i = 1; i <= 5; i++) {
+        await saveGame(maya, 'g$i', i);
+      }
+      available = false;
+      final r = (await insights().playerStory(maya))!;
+      expect((r['insight'] as Map)['model'], 'template');
+      expect(await db.query('player_development_insights'), hasLength(1));
+    });
   });
 
   group('age band', () {
