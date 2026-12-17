@@ -8,7 +8,8 @@
 // totals, and v_player_game_stats for the per-game rows Growth IQ needs.
 
 import '/auth/supabase_auth/auth_util.dart';
-import '/backend/supabase/supabase.dart';
+import '/backend/local/app_row_source.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/game_detail_builder.dart' show parseGameInsight;
 import '/courtside_iq/player_averages.dart';
 import '/courtside_iq/players_list_builder.dart';
@@ -16,31 +17,34 @@ import '/courtside_iq/today_builder.dart' show TodayGameRow;
 import '/features/home/widgets/game_feed_row.dart' show GameFeedEntry;
 
 class PlayersRepository {
-  const PlayersRepository();
+  const PlayersRepository({RowSource? source}) : _source = source;
+
+  /// Where rows come from. Null means the app's source (appRowSource).
+  final RowSource? _source;
+  RowSource get _rows => _source ?? appRowSource;
 
   Future<List<PlayerListEntry>> load() async {
     final uid = currentUserUid;
-    if (uid.isEmpty) return const [];
+    if (!_rows.isLocal && uid.isEmpty) return const [];
 
-    final profileRows = await SupaFlow.client
-        .from('player_profile_view')
-        .select(
-          'player_id, player_first_name, player_last_name, player_profile_pic, '
+    final profileRows = await _rows.select(RowQuery(
+      'player_profile_view',
+      'player_id, player_first_name, player_last_name, player_profile_pic, '
           'player_position, age_band, birth_date, total_games, total_points, '
           'total_off_reb, total_def_reb, total_assist',
-        )
-        .eq('user_id', uid) as List;
+      eq: {'user_id': uid},
+    ));
 
     if (profileRows.isEmpty) return const [];
 
-    final gameRows = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select(
-          'player_id, game_id, created_at, points, fg_attempt, ft_attempt, '
+    final gameRows = await _rows.select(RowQuery(
+      'v_player_game_stats',
+      'player_id, game_id, created_at, points, fg_attempt, ft_attempt, '
           'off_reb, def_reb, assist, steal, turnover, block',
-        )
-        .eq('user_id', uid)
-        .order('created_at', ascending: false) as List;
+      eq: {'user_id': uid},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     final players = profileRows.map((r) {
       return PlayerListPlayerRow(
@@ -84,14 +88,14 @@ class PlayersRepository {
   /// for every player, this needs thirteen for one. Widening the list query to
   /// serve a screen the parent may never open makes every Players load slower.
   Future<List<AveragesGameRow>> loadGameRows(String playerId) async {
-    final rows = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select(
-          'points, off_reb, def_reb, assist, steal, block, turnover, '
+    final rows = await _rows.select(RowQuery(
+      'v_player_game_stats',
+      'points, off_reb, def_reb, assist, steal, block, turnover, '
           'fg_made, fg_attempt, three_made, three_attempt, ft_made, ft_attempt',
-        )
-        .eq('player_id', playerId)
-        .order('created_at', ascending: false) as List;
+      eq: {'player_id': playerId},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     return rows
         .map((r) => AveragesGameRow(
@@ -114,15 +118,15 @@ class PlayersRepository {
 
   /// The player's games, newest first, as feed rows.
   Future<List<GameFeedEntry>> loadGames(String playerId) async {
-    final rows = await SupaFlow.client
-        .from('v_player_game_stats')
-        .select(
-          'game_id, created_at, opponent_team, event_name, '
+    final rows = await _rows.select(RowQuery(
+      'v_player_game_stats',
+      'game_id, created_at, opponent_team, event_name, '
           'points, off_reb, def_reb, assist, steal, turnover, block, '
           'fg_attempt, ft_attempt, game_insights_json',
-        )
-        .eq('player_id', playerId)
-        .order('created_at', ascending: false) as List;
+      eq: {'player_id': playerId},
+      orderBy: 'created_at',
+      ascending: false,
+    ));
 
     return rows
         .map((r) => GameFeedEntry(

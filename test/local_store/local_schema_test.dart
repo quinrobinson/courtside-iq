@@ -78,13 +78,18 @@ void main() {
     'player_trend_snapshots',
   ];
 
-  test('creates every table at the current version', () async {
+  test('creates every table and view at the current version', () async {
     final names = (await db.rawQuery(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
             "AND name NOT LIKE 'sqlite_%'"))
         .map((r) => r['name'])
         .toSet();
     expect(names, {'players', ...childTables, 'local_meta'});
+    final views = (await db.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type = 'view'"))
+        .map((r) => r['name'])
+        .toSet();
+    expect(views, {'player_profile_view', 'v_player_game_stats'});
     expect(await db.getVersion(), kLocalSchemaVersion);
   });
 

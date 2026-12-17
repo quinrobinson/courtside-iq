@@ -28,7 +28,9 @@
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/design/components/ci_field.dart';
 import '/courtside_iq/design/components/ci_sheet.dart';
 import '/courtside_iq/design/tokens/ci_colors.dart';
@@ -86,10 +88,11 @@ class _AddPlayerSheetV2State extends State<AddPlayerSheetV2> {
 
   Future<void> _loadPositions() async {
     try {
-      final rows = await SupaFlow.client
-          .from('player_positions_list')
-          .select('position_name')
-          .order('id') as List;
+      final rows = await appRowSource.select(const RowQuery(
+        'player_positions_list',
+        'position_name',
+        orderBy: 'id',
+      ));
       if (!mounted) return;
       setState(() {
         _positions =
