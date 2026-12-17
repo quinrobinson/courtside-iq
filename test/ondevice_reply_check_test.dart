@@ -119,7 +119,7 @@ void main() {
       expect(problems.join(), contains('"rated"'));
     });
 
-    test('guessed pronouns are refused, "they" for the numbers is not', () {
+    test('guessed pronouns are refused, and from v9-od "they" too', () {
       expect(
         checkGameReply(
           _reply(
@@ -133,11 +133,23 @@ void main() {
         checkGameReply(
           _reply(
             'Sam had 4 assists and 0 turnovers, Elite level playmaking. '
-            'They show real care with the ball.',
+            'Those show real care with the ball.',
           ),
           _game(),
         ),
         isEmpty,
+      );
+      // v8-od wrote "how they handle scoring" about the player. The prompt
+      // now asks for "those" for the numbers, so "they" is refused outright.
+      expect(
+        checkGameReply(
+          _reply(
+            'Sam had 4 assists and 0 turnovers, Elite level playmaking. '
+            'They show real care with the ball.',
+          ),
+          _game(),
+        ).join(),
+        contains('they, them or their'),
       );
     });
 
@@ -153,7 +165,7 @@ void main() {
       expect(
         checkGameReply(
           _reply(
-            'Sam had 9 rebounds, 7 of them on defense. That is real work.',
+            'Sam had 9 rebounds, 7 on the defensive glass. That is real work.',
           ),
           g,
         ),

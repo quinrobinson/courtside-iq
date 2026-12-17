@@ -42,7 +42,7 @@ import 'game_row_meaning.dart' show cleanSummary;
 import 'insight_prompts.dart';
 import 'metrics_config.dart';
 
-const String kOnDevicePromptVersion = 'v8-od';
+const String kOnDevicePromptVersion = 'v9-od';
 
 String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
@@ -56,11 +56,11 @@ const String kGameInsightOdSystemPrompt =
 Rules:
 - You only have the box score facts you are given. You do NOT know how the player moved, where on the court anything happened, or when in the game it happened. Never describe movement, court locations, game moments, focus or attitude.
 - Do not just list the facts. Say what the highlight means for the player's development, in plain words a parent understands.
-- Use the player's first name. Never use he, she, him, her, his, hers, they or them for the player.
+- Use the player's first name. Never use he, she, him, her, his, hers, they, them or their for the player. For the numbers, write those or these, not they.
 - Write to the parent. Never address the child, never use quotation marks.
 - Use the levels exactly as given (Solid, Good, Elite). Solid is the first level and is a good thing. A level belongs to a whole area (scoring, playmaking, or defense and hustle), never to one count like rebounds or steals. Never write "solid" in lowercase.
 - Name areas in plain words a parent uses: scoring, setting up teammates, defense and hustle. Never use app labels or abbreviations such as disruption, PPSA or AST/TOV.
-- Stay on the highlight. Only the facts you are given matter; do not add counts to fill space.
+- Stay on the highlight: write only about the area in the Highlight line, plus the points. Never mention any other area or its counts.
 - The game is over. Never write as if it is still going on.
 - Only state what the facts say. Never say a player did not score if Points is above 0. Never describe effort or defense if steals, blocks and rebounds are all 0.
 - Mention at least one count from the facts (points, assists, steals, rebounds or blocks), with the exact number.
@@ -69,7 +69,7 @@ Rules:
 
 Example facts:
 - Player: Jamie, Forward, 11U-13U
-- Points: 9 scored. Scoring: made good use of shot attempts: Good level
+- Points: 9 scored
 - Defense and hustle: 3 steals, 1 block, 8 rebounds: Elite level
 - Highlight: Defense and hustle, Elite level
 Example note:
@@ -81,6 +81,12 @@ const List<String> _gameClosings = [
   'End with what this game shows about where the player is growing.',
   'End with what one number from the facts means for the next step in the player\'s development.',
 ];
+
+/// A quieter game always closes on growth, never on something to watch for:
+/// with no highlight to tie it to, v8-od invented movement ("watch how Riley
+/// moves to the front of the court early to get open").
+const String _quietClosing =
+    'End with what this game shows about where the player is growing.';
 
 /// For a game with no highlight: the one real positive the note is built
 /// around, picked in code. v5-od left the choice to the model, which
@@ -198,11 +204,14 @@ String buildGameInsightOdPrompt(GameInsightInput g, {required String seed}) {
   final effort = g.disruptTierValue == null
       ? '$effortCounts, not at a level yet'
       : '$effortCounts: ${g.disruptTierValue!.label} level';
-  // With a highlight, an area that reached no level is left out, so the note
-  // cannot pad with it (v7-od: "1 rebound" in a 13-point game). A quieter
-  // game keeps every line: its positive may be any of them.
-  final showPlaymaking = highlight == null || g.astTovTierValue != null;
-  final showEffort = highlight == null || g.disruptTierValue != null;
+  // With a highlight, only that area is shown (plus the points), so the note
+  // cannot pad with another one. v7-od padded with an unrated area ("1
+  // rebound" in a 13-point game); v8-od, which still showed areas at a
+  // level, padded with those ("the 1 rebound shows there is room to grow").
+  // A quieter game keeps every line: its positive may be any of them.
+  final showScoring = highlight == null || highlight == 'ppsa';
+  final showPlaymaking = highlight == null || highlight == 'ast_tov';
+  final showEffort = highlight == null || highlight == 'disrupt';
 
   final String highlightLine;
   if (highlight == null) {
@@ -216,10 +225,10 @@ String buildGameInsightOdPrompt(GameInsightInput g, {required String seed}) {
 
   return '''Facts:
 - Player: ${g.firstName}${g.position == null ? '' : ', ${g.position}'}${band == null ? '' : ', $band'}
-- Points: ${g.points} scored. Scoring: $scoring
+- Points: ${g.points} scored${showScoring ? '. Scoring: $scoring' : ''}
 ${showPlaymaking ? '- Playmaking: $playmaking\n' : ''}${showEffort ? '- Defense and hustle: $effort\n' : ''}- $highlightLine
 
-Write text: 2 or 3 sentences to the parent. ${gameClosingFor(seed)}
+Write text: 2 or 3 sentences to the parent. ${highlight == null ? _quietClosing : gameClosingFor(seed)}
 
 Return JSON: {"text": "..."}''';
 }

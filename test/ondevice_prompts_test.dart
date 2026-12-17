@@ -93,7 +93,12 @@ void main() {
     });
 
     test('no age band: no tier claimed for scoring', () {
-      final prompt = buildGameInsightOdPrompt(_game(band: null), seed: 'x');
+      // A quieter game, so the scoring line is shown (from v9-od a game with
+      // another highlight shows only the points).
+      final prompt = buildGameInsightOdPrompt(
+        _game(band: null, ast: 0, stl: 0, oreb: 0, dreb: 0),
+        seed: 'x',
+      );
       expect(
         prompt,
         contains('no efficiency level, only because the age is not known'),

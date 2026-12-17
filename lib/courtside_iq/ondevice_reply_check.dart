@@ -47,7 +47,8 @@ const List<String> kOnDeviceStockPhrases = [
 final _invented = RegExp(
   r'\b(fast ?breaks?|final (minutes?|moments?|seconds?)|in the paint|'
   r'perimeter|backcourt|baseline|every possession|stayed focused|attitude|'
-  r'under pressure|late in the game|crunch time)\b',
+  r'under pressure|late in the game|crunch time|front of the court|'
+  r'get(ting)? open|in transition|off the ball)\b',
   caseSensitive: false,
 );
 
@@ -100,14 +101,27 @@ final _gameStillGoing = RegExp(
   caseSensitive: false,
 );
 
-/// Counts belonging to each area, for the stay-on-the-highlight check.
+/// Words belonging to each area, for the stay-on-the-highlight check. Points
+/// and scoring are always allowed: every note may say what was scored.
+/// "pass" is not here: a defense note may fairly look ahead to outlet passes.
 final _areaWords = {
-  'ast_tov': RegExp(r'\b(assists?|turnovers?)\b', caseSensitive: false),
+  'ast_tov': RegExp(
+    r'\b(assists?|turnovers?|playmaking|setting up teammates)\b',
+    caseSensitive: false,
+  ),
   'disrupt': RegExp(
-    r'\b(steals?|blocks?|rebounds?|boards)\b',
+    r'\b(steals?|blocks?|rebounds?|boards|glass|defen[cs]e|hustle)\b',
     caseSensitive: false,
   ),
 };
+
+/// "they" and friends for the player (v8-od: "how they handle scoring").
+/// Checked in the game note only, where the prompt now asks for "those" or
+/// "these" when the numbers are meant.
+final _theyForPlayer = RegExp(
+  r'\b(they|them|their|theirs|themselves)\b',
+  caseSensitive: false,
+);
 
 int _words(String? s) =>
     (s ?? '').trim().isEmpty ? 0 : s!.trim().split(RegExp(r'\s+')).length;
@@ -239,26 +253,31 @@ List<String> checkGameReply(GameInsightResult r, GameInsightInput g) {
     problems.add('Wrote as if the game were still going on. It is over.');
   }
 
-  // Stay on the highlight: an area that reached no level is not mentioned
-  // when another area did (v7-od padded a 13-point game with "1 rebound").
+  if (_theyForPlayer.hasMatch(r.text)) {
+    problems.add(
+      'Used they, them or their. Use ${g.firstName}\'s name, and "those" '
+      'for the numbers.',
+    );
+  }
+
+  // Stay on the highlight: with one, no other area is mentioned. v7-od padded
+  // a 13-point game with "1 rebound"; v8-od padded with areas that did reach
+  // a level ("the 1 rebound shows there is room to grow") and wrote "a level
+  // of playmaking" in a note about scoring.
   final highlight = pickHighlightMetric(
     ppsa: g.ppsaTierValue,
     disrupt: g.disruptTierValue,
     astTov: g.astTovTierValue,
   );
   if (highlight != null) {
-    final unrated = {
-      'ast_tov': g.astTovTierValue == null,
-      'disrupt': g.disruptTierValue == null,
-    };
     for (final area in _areaWords.keys) {
-      if (unrated[area]! && _areaWords[area]!.hasMatch(r.text)) {
+      if (area != highlight && _areaWords[area]!.hasMatch(r.text)) {
         problems.add(
           area == 'disrupt'
-              ? 'Mentioned steals, blocks or rebounds, which did not reach a '
-                    'level this game. Stay on the highlight.'
-              : 'Mentioned assists or turnovers, which did not reach a level '
-                    'this game. Stay on the highlight.',
+              ? 'Mentioned defense, steals, blocks or rebounds. Stay on the '
+                    'highlight.'
+              : 'Mentioned playmaking, assists or turnovers. Stay on the '
+                    'highlight.',
         );
       }
     }
