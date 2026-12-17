@@ -21,8 +21,11 @@
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
 import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/local_writer.dart';
 import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/design/ci_theme.dart';
 import '/courtside_iq/design/components/ci_button.dart';
@@ -280,7 +283,8 @@ class _FirstPlayerStepState extends State<_FirstPlayerStep> {
     });
 
     final userId = SupaFlow.client.auth.currentUser?.id;
-    if (userId == null) {
+    // The phone needs no account to save a player (local-first).
+    if (!kLocalFirst && userId == null) {
       setState(() {
         _saving = false;
         _error = 'You are signed out. Sign in and try again.';
@@ -290,16 +294,26 @@ class _FirstPlayerStepState extends State<_FirstPlayerStep> {
 
     final last = _lastName.text.trim();
     try {
-      await SupaFlow.client.from('players').insert({
-        'first_name': _firstName.text.trim(),
-        if (last.isNotEmpty) 'last_name': last,
-        'player_position': _position,
-        'user_id': userId,
-        if (_birthDate != null) 'birth_date': _formatBirthDate(_birthDate!),
-      });
+      if (kLocalFirst) {
+        await appLocalWriter.addPlayer(
+          firstName: _firstName.text.trim(),
+          lastName: last.isEmpty ? null : last,
+          position: _position!,
+          birthDate: _birthDate == null ? null : _formatBirthDate(_birthDate!),
+        );
+      } else {
+        await SupaFlow.client.from('players').insert({
+          'first_name': _firstName.text.trim(),
+          if (last.isNotEmpty) 'last_name': last,
+          'player_position': _position,
+          'user_id': userId,
+          if (_birthDate != null) 'birth_date': _formatBirthDate(_birthDate!),
+        });
+      }
     } catch (e) {
       if (!mounted) return;
-      final refused = e.toString().contains('row-level security');
+      final refused = e is PlayerLimitRefusal ||
+          e.toString().contains('row-level security');
       setState(() {
         _saving = false;
         _error = refused

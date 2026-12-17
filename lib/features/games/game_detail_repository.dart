@@ -10,6 +10,8 @@
 // second read is by primary key and returns one row.
 
 import '/auth/supabase_auth/auth_util.dart';
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
 import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/row_source.dart';
@@ -79,6 +81,10 @@ class GameDetailRepository {
 
   /// Deletes the game. The stats row goes with it via ON DELETE CASCADE.
   Future<void> remove(String gameId) async {
+    if (kLocalFirst) {
+      if (gameId.isNotEmpty) await appLocalWriter.deleteGame(gameId);
+      return;
+    }
     final uid = currentUserUid;
     if (uid.isEmpty || gameId.isEmpty) return;
     await SupaFlow.client

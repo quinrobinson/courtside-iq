@@ -12,6 +12,8 @@
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/app_local_writer.dart';
+import '/backend/local/local_first_flag.dart';
 import '/backend/local/app_row_source.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/row_source.dart';
@@ -66,6 +68,11 @@ Future<void> maybePromptForBirthDate(BuildContext context) async {
 /// never asks about - the same rule as the add and edit forms.
 Future<void> writeBirthDate(String playerId, DateTime date) async {
   final month = date.month.toString().padLeft(2, '0');
+  if (kLocalFirst) {
+    await appLocalWriter
+        .updatePlayer(playerId, {'birth_date': '${date.year}-$month-01'});
+    return;
+  }
   await SupaFlow.client
       .from('players')
       .update({'birth_date': '${date.year}-$month-01'}).eq('id', playerId);

@@ -33,9 +33,13 @@
 // 107 objects for 31 referenced photos: 76 orphans nobody can see and nobody
 // can reach, still sitting in a public bucket.
 
+import 'dart:io';
+
 import 'package:uuid/uuid.dart';
 
+import '/backend/local/local_first_flag.dart';
 import '/backend/supabase/supabase.dart';
+import '/courtside_iq/local_store/local_photo_ref.dart';
 import '/flutter_flow/upload_data.dart';
 
 const String kPlayerPhotoBucket = 'playerprofiles';
@@ -80,6 +84,7 @@ Future<String> uploadPlayerPhoto({
   required SelectedFile file,
 }) async {
   final path = buildPlayerPhotoPath(playerId, file.originalFilename);
+  if (kLocalFirst) return _savePhotoOnPhone(path, file);
   final bucket = SupaFlow.client.storage.from(kPlayerPhotoBucket);
   await bucket.uploadBinary(
     path,
@@ -102,6 +107,16 @@ Future<String> uploadPlayerPhoto({
 /// must not be reported as failed. An orphan is a cleanup job; a false error
 /// is a parent retrying something that worked.
 Future<void> deletePlayerPhotoAt(String? publicUrl) async {
+  if (isLocalPhotoRef(publicUrl)) {
+    final abs = localPhotoAbsolutePath(publicUrl);
+    if (abs == null) return;
+    try {
+      await File(abs).delete();
+    } catch (_) {
+      // Same rule as the bucket: never report a cleanup failure.
+    }
+    return;
+  }
   final path = playerPhotoPathFromUrl(publicUrl);
   if (path == null) return;
   try {
@@ -125,4 +140,34 @@ String? playerPhotoPathFromUrl(String? publicUrl) {
   // Strip any query string a signed or cache-busted url might carry.
   final clean = path.split('?').first;
   return clean.isEmpty ? null : clean;
+}
+
+// ------------------------------------------------- local-first (LF9 PR 4)
+
+/// Writes the photo into the app's documents folder and returns the
+/// reference stored on the player (see local_photo_ref.dart). Same path shape
+/// as the bucket: `players/<playerId>/<uuid>.<ext>`.
+Future<String> _savePhotoOnPhone(String relativePath, SelectedFile file) async {
+  final ref = localPhotoRef(relativePath);
+  final abs = localPhotoAbsolutePath(ref);
+  if (abs == null) {
+    throw StateError('local photo folder is not set up');
+  }
+  final out = File(abs);
+  await out.parent.create(recursive: true);
+  await out.writeAsBytes(file.bytes, flush: true);
+  return ref;
+}
+
+/// Deletes every photo saved on the phone for a player. Used when the player
+/// is deleted, so a child's photos do not outlive their profile. Never throws.
+Future<void> deleteLocalPlayerPhotos(String playerId) async {
+  final root = localPhotoRoot;
+  if (root == null || !RegExp(r'^[A-Za-z0-9-]+$').hasMatch(playerId)) return;
+  try {
+    final dir = Directory('$root/players/$playerId');
+    if (await dir.exists()) await dir.delete(recursive: true);
+  } catch (_) {
+    // Best effort, as with every photo cleanup here.
+  }
 }
