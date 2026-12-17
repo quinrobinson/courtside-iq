@@ -32,7 +32,9 @@ import '/courtside_iq/design/tokens/ci_metrics.dart';
 import '/courtside_iq/design/tokens/ci_type.dart';
 import '/courtside_iq/game_detail_builder.dart';
 import '/courtside_iq/game_metrics.dart';
+import '/features/player_insight/data/player_insight_service.dart';
 import 'game_detail_repository.dart';
+import 'games_revision.dart';
 import 'game_insight_card.dart';
 import 'game_timeline.dart';
 
@@ -129,6 +131,15 @@ class _GameDetailPageState extends State<GameDetailPage> {
     if (!confirmed || !mounted) return;
 
     await widget.repository.remove(widget.gameId);
+    // Announce the delete. Games, Today and the player's profile are kept
+    // alive behind this screen, so without this they go on listing a game
+    // that is gone until something else reloads them.
+    notifyGamesChanged();
+    // The player's story may have been written from this game. Drop the
+    // in-memory copy so the next read asks the server again rather than
+    // serving it from the 30 second memo.
+    final playerId = (await _future)?.playerId;
+    if (playerId != null) PlayerInsightService.invalidate(playerId);
     if (!mounted) return;
     widget.onRemoved?.call();
     Navigator.of(context).maybePop();
