@@ -1,6 +1,6 @@
 # Courtside IQ: Local-First + On-Device AI Plan
 
-Status: **Decisions made, build not started** (2026-12-14). Drive this plan with `/next`.
+Status: **Decisions made, build in progress** (updated 2026-12-17). Drive this plan with `/next`.
 
 ## 0. Runbook (the single source of "what's next")
 
@@ -32,8 +32,8 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track C: designs (Figma file `uvHb6`, review area below the flows)**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF11 | Draft frames: first run with no sign-in, "Bring over your games", export/import + backup reminder, one-option paywall, "You're set for life" message | Claude | LF2 | §6 L4, §6b |
-| [ ] LF12 | Review and approve the frames | You | LF11 | |
+| [x] LF11 | Draft frames: first run with no sign-in, "Bring over your games", export/import + backup reminder, one-option paywall, "You're set for life" message. Done 2026-12-17: 12 screens in the 2.0 Figma file, Screens page, named "(local-first)" in their flow sections and wired with connectors. Added at review: app lock (Face ID) and a Today reminder to cancel the old iOS subscription | Claude | LF2 | §6 L4, §6b |
+| [x] LF12 | Review and approve the frames. Approved 2026-12-17 after two rounds (one-line welcome headline "Ready for tip-off"; export named "Save a backup file"; cancel step in the app's warning style with an orange button) | You | LF11 | |
 
 **Track D: on-device insights**
 | # | Step | Owner | Waits on | Detail |
@@ -46,7 +46,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [ ] LF16 | Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat | You | LF12 | §6b |
-| [ ] LF17 | Build migration, remove sign-in, build new paywall and subscriber message | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
+| [ ] LF17 | Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
 | [ ] LF18 | Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy | Both | LF16, LF17 | §6 L3 |
 | [ ] LF19 | Grant lifetime to every past subscriber in RevenueCat (about 9) | You | LF18 | §6b |
 
@@ -240,8 +240,11 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
       sunset window
 
 ### L4. Remove sign-in (UX change: Figma first)
-- [ ] Figma: new first-run without auth, export/import in menu, backup reminder, "Restore
-      purchases" placement
+- [x] Figma: new first-run without auth, export/import in menu, backup reminder, "Restore
+      purchases" placement (LF11, approved 2026-12-17)
+- [ ] App lock: "Lock with Face ID" switch in the menu (off by default) and a lock screen with a
+      passcode fallback. Added at review: the phone's own lock already protects the data, so
+      this is for parents who want a second lock. Needs a Toggle component in the design system
 - [ ] Build after approval
 
 ### L5. Sunset Supabase
@@ -324,7 +327,10 @@ does.
       attached to the existing `premium` entitlement in RevenueCat
 - [ ] Every current and past subscriber granted a lifetime promotional entitlement in RevenueCat
       (about 9 customers: dashboard by hand, no script needed)
-- [ ] Figma: one-option paywall; one-time "You're set for life" message for past subscribers
+- [x] Figma: one-option paywall; one-time "You're set for life" message for past subscribers
+      (LF11, approved 2026-12-17)
+- [ ] iOS: a Today banner reminds past subscribers to cancel, with the renewal date, until the
+      store reports the old plan won't renew (RevenueCat), then it goes away by itself
 - [ ] Android: cancel active subscriptions server-side via Play Console so no one is charged again
 - [ ] iOS: Apple gives developers no way to cancel a subscription. The message must ask the parent
       to cancel in Settings, with a button that opens the store's subscription page
