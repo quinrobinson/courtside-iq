@@ -9,11 +9,14 @@
 // here: a confirmation has one way out and it is the button.
 //
 // IT SAYS WHAT HAPPENS NEXT. "We read every note. If we need more, we'll
-// reach out by email." The feedback table is insert-only, so there is no
+// reach out by email." Local-first builds have no account to reply to, so
+// they say "We read every note, and it helps shape what Courtside IQ does
+// next." instead (LF17 PR 2). The feedback table is insert-only, so there is no
 // sent-items list a parent can check - this sentence is the entire receipt.
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/local_first_flag.dart';
 import '/courtside_iq/design/components/ci_button.dart';
 import '/courtside_iq/design/components/ci_sheet.dart';
 import '/courtside_iq/design/tokens/ci_colors.dart';
@@ -80,7 +83,11 @@ class _FeedbackSentSheet extends StatelessWidget {
                           color: c.text, fontWeight: CiWeight.extraBold)),
                   const SizedBox(height: CiSpace.s3),
                   Text(
-                    "We read every note. If we need more, we'll reach out by email.",
+                    // Local-first has no account, so no address to reply to
+                    // (Figma 667:2584, updated 2026-12-18).
+                    kLocalFirstBuild
+                        ? 'We read every note, and it helps shape what Courtside IQ does next.'
+                        : "We read every note. If we need more, we'll reach out by email.",
                     textAlign: TextAlign.center,
                     style:
                         CiType.body.copyWith(color: c.textSoft, height: 1.45),

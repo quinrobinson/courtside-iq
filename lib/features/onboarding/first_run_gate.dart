@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 
 import '/app_state.dart';
 import '/backend/local/app_row_source.dart';
-import '/backend/supabase/supabase.dart';
+import '/backend/local/phone_move.dart';
 import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/design/ci_theme.dart';
 import '/courtside_iq/design/tokens/ci_colors.dart';
@@ -41,12 +41,11 @@ class SupabaseFirstRunPolicy implements FirstRunPolicy {
   /// was outside the try below, so the one thing this gate must never do was
   /// exactly what it did. Declining is always a safe answer; throwing is not.
   String? get _uid {
-    try {
-      return SupaFlow.client.auth.currentUser?.id;
-    } catch (_) {
-      return null;
-    }
+    // LF17 PR 2: the phone owner when nobody is signed in (local-first).
+    final id = appOwnerId;
+    return id.isEmpty ? null : id;
   }
+
 
   @override
   Future<bool> shouldShow() async {

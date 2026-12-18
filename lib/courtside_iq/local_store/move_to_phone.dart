@@ -26,6 +26,7 @@ import 'dart:convert';
 
 import 'package:sqflite_common/sqlite_api.dart';
 import 'package:sqflite_common/utils/utils.dart' show firstIntValue;
+import 'package:uuid/uuid.dart';
 
 import 'copy_down.dart';
 import 'row_source.dart';
@@ -41,6 +42,11 @@ const String kMoveFresh = 'fresh';
 const String kMoveOwnerKey = 'move_owner_uid';
 
 /// local_meta keys: when the move finished, and the per-table counts.
+/// A random id made on this phone for a parent who never had an account
+/// (LF17 PR 2). Keys the per-parent "seen" flags (first-run, what's new). Not
+/// sent to RevenueCat: a parent with no account buys anonymously.
+const String kPhoneOwnerKey = 'phone_owner_id';
+
 const String kMoveAtKey = 'move_at';
 const String kMoveCountsKey = 'move_counts';
 
@@ -100,6 +106,25 @@ Future<void> recordMoveDone(
   );
   await _writeMeta(db, kMoveCountsKey, jsonEncode(counts));
   await _writeMeta(db, kMoveStatusKey, kMoveDone);
+}
+
+/// The account uid a finished move came from, or null.
+Future<String?> readMovedOwner(DatabaseExecutor db) async {
+  final uid = await readLocalMeta(db, kMoveOwnerKey);
+  return (uid == null || uid.isEmpty) ? null : uid;
+}
+
+/// Who owns this phone's data: the moved account's uid when there was a move
+/// (so flags a parent already set under their account still apply), otherwise
+/// a random id made once and kept.
+Future<String> readOrMakePhoneOwner(DatabaseExecutor db) async {
+  final moved = await readMovedOwner(db);
+  if (moved != null) return moved;
+  final existing = await readLocalMeta(db, kPhoneOwnerKey);
+  if (existing != null && existing.isNotEmpty) return existing;
+  final id = const Uuid().v4();
+  await _writeMeta(db, kPhoneOwnerKey, id);
+  return id;
 }
 
 /// The parent chose "Start fresh instead": the phone becomes home with nothing

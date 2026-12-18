@@ -18,7 +18,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '/auth/supabase_auth/auth_util.dart';
+import '/backend/local/phone_move.dart';
 import '/backend/local/app_row_source.dart';
 import '/courtside_iq/local_store/row_source.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
@@ -48,7 +48,10 @@ const _cacheKeyPrefix = 'ciq_game_allowance_v1_';
 /// Reads entitlement and the game count, falling back to the cache for either
 /// one that fails, and refreshes the cache with whatever was read.
 Future<GameAllowance> loadGameAllowance() async {
-  final uid = currentUserUid;
+  // appOwnerId, not the signed-in uid: a local-first parent has no account,
+  // and without a key the offline cache below was never written, so a paying
+  // parent in a gym with no signal would read as free (LF17 PR 2).
+  final uid = appOwnerId;
   final prefs = await SharedPreferences.getInstance();
   final cached = _readCache(prefs, uid);
 

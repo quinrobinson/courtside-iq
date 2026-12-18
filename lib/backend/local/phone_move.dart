@@ -24,6 +24,26 @@ import 'local_first_flag.dart';
 
 String? _moveStatus;
 
+/// The account uid this phone's data came from (null if it never moved).
+String? _movedUid;
+
+/// The phone's owner id: the moved uid, or one made on the phone.
+String? _phoneOwner;
+
+/// Who the app treats as "the parent" for per-parent flags (first-run, what's
+/// new, birth-date nudge). The signed-in account when there is one; in a
+/// local-first build with nobody signed in, this phone's owner id. Empty means
+/// nobody, and the gates stay quiet, exactly as they did when signed out.
+String get appOwnerId =>
+    _signedInUid ?? (kLocalFirstBuild ? (_phoneOwner ?? '') : '');
+
+/// The id purchases are made under. The signed-in account, or after a move the
+/// account the games came from, so a past subscriber is still recognised.
+/// Empty means anonymous: RevenueCat ties the purchase to the store account,
+/// and Restore purchases finds it again.
+String get purchasesUserId =>
+    _signedInUid ?? (kLocalFirstBuild ? (_movedUid ?? '') : '');
+
 String? get _signedInUid {
   try {
     return SupaFlow.client.auth.currentUser?.id;
@@ -33,6 +53,18 @@ String? get _signedInUid {
 }
 
 /// True while a signed-in parent's games have not reached this phone.
+/// The phone is home and the app opens with nobody signed in: the move is
+/// done, or the parent chose to start fresh (LF17 PR 2). The router treats this
+/// like being signed in.
+bool get phoneSettled => kLocalFirstBuild && _moveStatus != null;
+
+/// "Get started" on Welcome, or "Start fresh instead" on Bring over: this phone
+/// becomes home with nothing on it, and no move is ever attempted.
+Future<void> startFreshOnPhone() async {
+  await recordStartFresh(await LocalDatabase.instance);
+  notePhoneSettled(kMoveFresh);
+}
+
 bool get phoneMoveOwed =>
     kLocalFirstBuild && _moveStatus == null && _signedInUid != null;
 
@@ -43,7 +75,10 @@ void _settleSwitch() => setPhoneIsHome(!phoneMoveOwed);
 Future<void> loadPhoneMoveState() async {
   if (!kLocalFirstBuild) return;
   try {
-    _moveStatus = await readMoveStatus(await LocalDatabase.instance);
+    final db = await LocalDatabase.instance;
+    _moveStatus = await readMoveStatus(db);
+    _movedUid = await readMovedOwner(db);
+    _phoneOwner = await readOrMakePhoneOwner(db);
   } catch (_) {
     // An unreadable phone database is treated as "not moved": the parent stays
     // on the server, which is where their games safely are.
@@ -98,7 +133,16 @@ class PhoneMovePolicy implements MovePolicy {
       onProgress: onProgress,
       onCounts: onCounts,
     );
+    _movedUid = uid;
+    _phoneOwner = uid;
     notePhoneSettled(kMoveDone);
+    // D1: the account is not needed again. Signing out here means nothing on
+    // the phone can reach the server by accident later. RevenueCat is left
+    // signed in as this uid on purpose, so a past subscriber stays Premium.
+    // A failure is harmless: the phone is already home either way.
+    try {
+      await SupaFlow.client.auth.signOut();
+    } catch (_) {}
     // Anything already built read the server; have it read the phone now.
     notifyPlayersChanged();
     notifyGamesChanged();

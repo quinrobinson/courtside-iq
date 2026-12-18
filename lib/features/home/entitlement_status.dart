@@ -12,7 +12,7 @@
 
 import 'package:purchases_flutter/purchases_flutter.dart';
 
-import '/auth/supabase_auth/auth_util.dart';
+import '/backend/local/phone_move.dart';
 
 const String kPremiumEntitlement = 'premium_users';
 
@@ -89,7 +89,7 @@ Future<EntitlementStatus> fetchEntitlementStatus() async =>
 Future<EntitlementStatus?> tryFetchEntitlementStatus() async {
   if (kDebugForceEntitlement != null) return kDebugForceEntitlement!;
   try {
-    final uid = currentUserUid;
+    final uid = purchasesUserId;
     final info = uid.isEmpty
         ? await Purchases.getCustomerInfo()
         : (await Purchases.logIn(uid)).customerInfo;

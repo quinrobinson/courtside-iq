@@ -17,6 +17,12 @@ class _FakeFeedback implements FeedbackRepository {
   final sent = <({FeedbackCategory category, String message})>[];
 
   @override
+  bool? get useRelay => null;
+
+  @override
+  FeedbackPoster? get poster => null;
+
+  @override
   Future<bool> send({
     required FeedbackCategory category,
     required String message,

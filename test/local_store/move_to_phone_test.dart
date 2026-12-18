@@ -205,4 +205,30 @@ void main() {
       expect(await readMoveStatus(db), kMoveDone);
     },
   );
+
+  // LF17 PR 2: who owns the phone once nobody signs in.
+  test('a phone with no move gets one owner id, made once and kept', () async {
+    final a = await readOrMakePhoneOwner(db);
+    final b = await readOrMakePhoneOwner(db);
+    expect(a, isNotEmpty);
+    expect(b, a);
+    expect(await readMovedOwner(db), isNull);
+  });
+
+  test('after a move the owner is the account the games came from', () async {
+    await readOrMakePhoneOwner(db); // a made-up id from before the move
+    await moveAccountToPhone(
+      remote: FakeSupabase(copyDownServer()),
+      db: db,
+      userId: 'u1',
+    );
+    expect(await readMovedOwner(db), 'u1');
+    expect(await readOrMakePhoneOwner(db), 'u1');
+  });
+
+  test('starting fresh records no account to purchase under', () async {
+    await recordStartFresh(db);
+    expect(await readMovedOwner(db), isNull);
+    expect(await readOrMakePhoneOwner(db), isNotEmpty);
+  });
 }

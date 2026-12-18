@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '/backend/local/app_local_writer.dart';
 import '/backend/local/local_first_flag.dart';
 import '/backend/local/app_row_source.dart';
+import '/backend/local/phone_move.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/row_source.dart';
 import 'birth_date_nudges.dart';
@@ -28,8 +29,8 @@ import 'birth_date_sheet.dart';
 /// they never asked for.
 Future<void> maybePromptForBirthDate(BuildContext context) async {
   try {
-    final userId = SupaFlow.client.auth.currentUser?.id;
-    if (userId == null) return;
+    final userId = appOwnerId;
+    if (userId.isEmpty) return;
 
     final rows = await appRowSource.select(RowQuery(
       'players',
