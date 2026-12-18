@@ -23,6 +23,8 @@
 // account sub-screens) stay OUTSIDE the shell as top-level routes, so pushing
 // one covers the shell entirely - exactly what they did before.
 
+import '/backend/local/phone_move.dart';
+import '/features/move/move_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -50,6 +52,7 @@ class CiNavShell extends StatelessWidget {
     this.firstRunPolicy,
     this.whatsNewPolicy,
     this.heldGamePolicy,
+    this.movePolicy,
   });
 
   final StatefulNavigationShell navigationShell;
@@ -62,6 +65,10 @@ class CiNavShell extends StatelessWidget {
 
   /// The held-game reminder (3.8). Injected by tests for the same reason.
   final HeldGamePolicy? heldGamePolicy;
+
+  /// The one-time move to the phone (LF17). Its default owes nothing outside
+  /// a local-first build, so tests only inject it to test the move itself.
+  final MovePolicy? movePolicy;
 
   CiNavTab get _active => navigationShell.currentIndex < kNavShellBranches.length
       ? kNavShellBranches[navigationShell.currentIndex]
@@ -120,6 +127,12 @@ class CiNavShell extends StatelessWidget {
     );
     shell = FirstRunGate(
       policy: firstRunPolicy ?? const SupabaseFirstRunPolicy(),
+      child: shell,
+    );
+    // Outermost: a returning parent's games come onto the phone BEFORE
+    // first-run asks whether they have any players (LF17).
+    shell = MoveGate(
+      policy: movePolicy ?? const PhoneMovePolicy(),
       child: shell,
     );
     return shell;

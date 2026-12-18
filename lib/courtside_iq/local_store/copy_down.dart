@@ -50,11 +50,21 @@ const Set<String> _kTimestampColumns = {
 const int _kInBatch = 100;
 
 /// Copies [userId]'s data from [remote] into [db], replacing what is there.
+///
+/// [onProgress] gets a fraction from 0 to 1 as each table is read and once the
+/// write lands. [onCounts] gets the player and game counts as soon as they are
+/// read, before the rest, so a screen can say what is coming.
 Future<CopyDownCounts> copyDown({
   required RowSource remote,
   required Database db,
   required String userId,
+  void Function(double fraction)? onProgress,
+  void Function(int players, int games)? onCounts,
 }) async {
+  // Reads are most of the time: 8 tables, then one write.
+  var step = 0;
+  void advance() =>
+      onProgress?.call(++step / (kCopyDownTables.length + 1));
   if (remote.isLocal) {
     throw ArgumentError('copy-down reads from Supabase, not the phone');
   }
@@ -82,23 +92,36 @@ Future<CopyDownCounts> copyDown({
   }
 
   final players = await byOwner('players');
+  advance();
   final playerIds = [for (final p in players) p['id'] as String];
   final games = await byOwner('games');
+  advance();
   final gameIds = [for (final g in games) g['id'] as String];
+  onCounts?.call(players.length, games.length);
+
+  Future<List<Map<String, dynamic>>> next(
+    String table,
+    String column,
+    List<String> ids,
+  ) async {
+    final rows = await byIds(table, column, ids);
+    advance();
+    return rows;
+  }
 
   final fetched = <String, List<Map<String, dynamic>>>{
     'players': players,
     'games': games,
-    'player_game_stats': await byIds('player_game_stats', 'game_id', gameIds),
-    'stat_events': await byIds('stat_events', 'game_id', gameIds),
-    'player_teams': await byIds('player_teams', 'player_id', playerIds),
-    'game_events': await byIds('game_events', 'player_id', playerIds),
-    'player_development_insights': await byIds(
+    'player_game_stats': await next('player_game_stats', 'game_id', gameIds),
+    'stat_events': await next('stat_events', 'game_id', gameIds),
+    'player_teams': await next('player_teams', 'player_id', playerIds),
+    'game_events': await next('game_events', 'player_id', playerIds),
+    'player_development_insights': await next(
       'player_development_insights',
       'player_id',
       playerIds,
     ),
-    'player_trend_snapshots': await byIds(
+    'player_trend_snapshots': await next(
       'player_trend_snapshots',
       'player_id',
       playerIds,
@@ -129,6 +152,7 @@ Future<CopyDownCounts> copyDown({
       counts[table] = n;
     }
   });
+  advance();
   return counts;
 }
 

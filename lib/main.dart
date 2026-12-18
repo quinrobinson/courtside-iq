@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '/backend/local/dev_copy_down.dart';
 import '/backend/local/local_first_flag.dart';
+import '/backend/local/phone_move.dart';
 import '/backend/ondevice_ai/bakeoff_runner.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/local_photo_ref.dart';
@@ -59,12 +60,16 @@ void main() async {
   await environmentValues.initialize();
 
   await SupaFlow.initialize();
-  // Local-first only: where player photos saved on the phone live. Read at
-  // every launch because iOS can move the app's folder between versions.
-  if (kLocalFirst) {
+  // Local-first builds only: where player photos saved on the phone live. Read
+  // at every launch because iOS can move the app's folder between versions.
+  if (kLocalFirstBuild) {
     localPhotoRoot = (await getApplicationDocumentsDirectory()).path;
     // Developer only; does nothing in any other build. See the file.
     await maybeRunDevCopyDown();
+    // Does this phone hold the parent's games yet (LF17)? Decides whether the
+    // app reads the phone or stays on the server until the move finishes. Must
+    // run before the sync queue below flushes anything.
+    await loadPhoneMoveState();
   }
 
   final appState = FFAppState(); // Initialize FFAppState

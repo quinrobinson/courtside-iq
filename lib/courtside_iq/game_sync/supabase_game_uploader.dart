@@ -72,6 +72,11 @@ Future<void> uploadPendingGame(PendingGame game) {
 /// With the local-first switch on, the same queue saves to the phone instead.
 /// Keeping the queue (rather than writing directly) keeps one save path, and a
 /// local write that fails is still held and retried instead of lost.
+///
+/// Decided PER GAME, not once: the switch flips when a parent's move to the
+/// phone finishes (LF17), and a game held offline before the move must land
+/// wherever the parent's games live by the time it is saved.
 final gameSyncQueue = GameSyncQueue(
-  uploader: kLocalFirst ? savePendingGameLocally : uploadPendingGame,
+  uploader: (game) =>
+      kLocalFirst ? savePendingGameLocally(game) : uploadPendingGame(game),
 );
