@@ -27,7 +27,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF7 | Local database schema + switch (PR 1, merged 2026-12-17: quinrobinson/courtside-iq#40) | Claude | LF6 | §6 L1 |
 | [x] LF8 | Dart ports of the SQL triggers + parity tests (PR 2, merged 2026-12-17: quinrobinson/courtside-iq#41) | Claude | LF7 | §2, §6 L1 |
 | [x] LF9 | Repository interfaces + local reading, saving, photos, dev copy-down (PRs 3-5) behind `kLocalFirst`. All 5 PRs merged into main 2026-12-17, in order: #40 schema, #41 math, #42 reading, #43 saving, #44 copy-down. main then equalled the old top of the stack, which passed 1,045 tests | Claude | LF8 | §6 L1 |
-| [ ] LF10 | **→ (You)** Device check with `kLocalFirst` on: every screen looks and behaves the same | You | LF9 | §6 L1 |
+| [x] LF10 | Device check with `kLocalFirst` on: every screen looks and behaves the same. **Passed 2026-12-17** on iPhone 18 Pro Max (release build, test account copied down): every screen read correctly; save with undo, add/edit player, photo, team, tournament and delete all survived a close and reopen. Found a pre-existing gap (deleted game stayed on the profile list), fixed separately in PR #47 | You | LF9 | §6 L1 |
 
 **Track C: designs (Figma file `uvHb6`, review area below the flows)**
 | # | Step | Owner | Waits on | Detail |
@@ -38,15 +38,15 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track D: on-device insights**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF13 | **→ (Claude)** Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android). On-device generation on iOS only; Android uses templates until its run passes (LF5) | Claude | LF5, LF9 | §3, §6 L2 |
-| [ ] LF14 | Template fallback library (Claude drafts, you approve the copy). Carries about 30% of per-game notes on supported phones (v7-od), not just unsupported ones, so it needs real variety | Both | LF9 | §4 |
-| [ ] LF15 | Device check: insights on a supported iPhone and an unsupported phone (Quin's Galaxy A15 5G: templates appear, no error, no blank space). A supported Android phone only once Android on-device is turned on | You | LF13, LF14 | §6 L2 |
+| [x] LF13 | Prompt builders + post-processing in Dart, Swift and Kotlin platform channel (most of it exists from LF4: wire it to real games, add templates, release-build Android). On-device generation on iOS only; Android uses templates until its run passes (LF5). **Merged 2026-12-18, PR #46.** Prompts iterated on the iPhone to v10-od and locked: games 9/20 shippable as written, stories 5/5, no wrong fact reaches a passing note | Claude | LF5, LF9 | §3, §6 L2 |
+| [x] LF14 | Template fallback library (Claude drafts, you approve the copy). Carries about 30% of per-game notes on supported phones (v7-od), not just unsupported ones, so it needs real variety. **Merged 2026-12-18, PR #48.** Copy in `docs/lf14-template-copy.md`; a test holds 1,000+ combinations to the same fact check as the model's replies | Both | LF9 | §4 |
+| [x] LF15 | Device check: insights on a supported iPhone and an unsupported phone (Quin's Galaxy A15 5G: templates appear, no error, no blank space). A supported Android phone only once Android on-device is turned on. **Passed 2026-12-18** on both: AI note and story on the iPhone, template note and story on the A15 | You | LF13, LF14 | §6 L2 |
 
 **Track E: migration, sign-in removal, pricing**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF16 | Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat | You | LF12 | §6b |
-| [ ] LF17 | Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
+| [ ] LF16 | **→ (You)** Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat | You | LF12 | §6b |
+| [ ] LF17 | **→ (Claude)** Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
 | [ ] LF18 | Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy | Both | LF16, LF17 | §6 L3 |
 | [ ] LF19 | Grant lifetime to every past subscriber in RevenueCat (about 9) | You | LF18 | §6b |
 
@@ -219,15 +219,15 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
 - [x] Dart ports of the SQL triggers (table in section 2), pure Dart in `lib/courtside_iq/`
 - [x] **Parity tests:** fixture games produce identical snapshots/rollups in Dart and in SQL
 - [x] Photos saved to app documents instead of Storage
-- [ ] Debug flag `kLocalFirst` switches implementations; app behaves identically either way (built; the "identically" part is checked on a phone in LF10)
+- [x] Debug flag `kLocalFirst` switches implementations; app behaves identically either way (checked on a phone in LF10, 2026-12-17)
 
 ### L2. On-device insights
-- [ ] Prompt builders ported from the Edge Functions to Dart (`lib/courtside_iq/insights/`)
-- [ ] Platform channel: Swift (Foundation Models, guided generation) and Kotlin (ML Kit Prompt API)
-- [ ] Template fallback library + deterministic picker
-- [ ] Post-processing ported: em-dash strip, `cleanSummary`, highlight-metric fallback
-- [ ] Availability handling: model downloading, Apple Intelligence off, unsupported device
-- [ ] Reply check + one retry + template on failure (`ondevice_reply_check.dart`, from LF5) on both insights
+- [x] Prompt builders ported from the Edge Functions to Dart (`lib/courtside_iq/insights/`)
+- [ ] Platform channel: Swift (Foundation Models, guided generation) **done**; Kotlin (ML Kit Prompt API) built in the LF4 kit but off until Android passes a bake-off on a supported phone
+- [x] Template fallback library + deterministic picker (LF14)
+- [x] Post-processing ported: em-dash strip, `cleanSummary`, highlight-metric fallback
+- [x] Availability handling: model downloading, Apple Intelligence off, unsupported device (checked before every generation; any of these gives the template)
+- [x] Reply check + one retry + template on failure (`ondevice_reply_check.dart`, from LF5) on both insights
 
 ### L3. Migration for existing users (the risky part)
 - [ ] On first launch of the new version, a signed-in parent's data is downloaded once from
@@ -269,6 +269,10 @@ repository so it is built once, not built on Supabase and then rebuilt.
   at the end of the sunset window.
 - **D2. Fallback: DECIDED 2026-12-14, templates.** No cloud fallback. The privacy promise stays
   absolute: nothing leaves the phone. The Claude Edge Functions retire with Supabase.
+  **Re-confirmed 2026-12-18** after a side-by-side of the same 20 games and 5 stories written by
+  Claude, the iPhone (v10-od) and the templates: the phone is primary, templates secondary, no
+  Claude in the local-first app. Claude reads more vividly, but 24 of 25 of its live notes would fail
+  the phone's fact check (guessed gendered pronouns, app labels, lowercase "solid"), none on facts.
 - **D3. Two-parent sharing: DECIDED 2026-12-14, drop it.** Read-only prod check (aggregates only):
   262 players across 172 accounts, 75 accounts have ever logged a game, 45 had a session in the
   last 180 days. Zero children match on name + birth date across accounts. 3 match on full name;
