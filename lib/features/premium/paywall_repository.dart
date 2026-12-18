@@ -19,7 +19,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:purchases_flutter/purchases_flutter.dart';
 
-import '/auth/supabase_auth/auth_util.dart';
+import '/backend/local/phone_move.dart';
 import '/features/home/entitlement_status.dart';
 import '/flutter_flow/revenue_cat_util.dart' as revenue_cat;
 
@@ -75,7 +75,7 @@ class PaywallRepository {
   /// Identifies as the signed-in uid first, so the offering and any later
   /// purchase attach to the account, not the device.
   Future<PaywallOffer> loadOffer() async {
-    final uid = currentUserUid;
+    final uid = purchasesUserId;
     if (uid.isNotEmpty) {
       try {
         await Purchases.logIn(uid);
@@ -117,7 +117,7 @@ class PaywallRepository {
       await fetchEntitlementStatus() == EntitlementStatus.premium;
 
   Future<PurchaseOutcome> purchase(String packageId) async {
-    final uid = currentUserUid;
+    final uid = purchasesUserId;
     if (uid.isNotEmpty) {
       try {
         await Purchases.logIn(uid);
