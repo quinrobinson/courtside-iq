@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:courtside_i_q/courtside_iq/insight_prompts.dart';
+import 'package:courtside_i_q/courtside_iq/insights/insight_templates.dart';
 import 'package:courtside_i_q/courtside_iq/insights/ondevice_insight_engine.dart';
 import 'package:courtside_i_q/courtside_iq/ondevice_prompts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,9 +119,12 @@ void main() {
       expect(r!['text'], contains('4 assists'));
     });
 
-    test('two wrong replies give no note at all', () async {
+    test('two wrong replies: the template note instead', () async {
       final m = FakeModel([badGame, badGame]);
-      expect(await m.engine().gameInsight(game(), seed: 'g1'), isNull);
+      final r = await m.engine().gameInsight(game(), seed: 'g1');
+      expect(r!['model'], kTemplateModel);
+      expect(r['prompt_version'], kTemplatePromptVersion);
+      expect(r['text'], gameTemplateNote(game(), seed: 'g1').text);
       expect(m.prompts, hasLength(2));
     });
 
@@ -131,21 +135,29 @@ void main() {
       expect(m.prompts.last, contains('JSON'));
     });
 
-    test('no model on the phone: no note, and no prompt sent', () async {
+    test('no model on the phone: the template, and no prompt sent', () async {
       final m = FakeModel([goodGame], available: false);
-      expect(await m.engine().gameInsight(game(), seed: 'g1'), isNull);
+      final r = await m.engine().gameInsight(game(), seed: 'g1');
+      expect(r!['model'], kTemplateModel);
+      expect(r['below_threshold'], false);
       expect(m.prompts, isEmpty);
     });
 
-    test('a model error gives no note', () async {
+    test('a model error gives the template', () async {
       final m = FakeModel([Exception('model crashed')]);
-      expect(await m.engine().gameInsight(game(), seed: 'g1'), isNull);
+      expect(
+        (await m.engine().gameInsight(game(), seed: 'g1'))!['model'],
+        kTemplateModel,
+      );
     });
 
     test('a reply that never comes times out', () async {
       final m = FakeModel(['hang']);
       final engine = m.engine(timeout: const Duration(milliseconds: 20));
-      expect(await engine.gameInsight(game(), seed: 'g1'), isNull);
+      expect(
+        (await engine.gameInsight(game(), seed: 'g1'))!['model'],
+        kTemplateModel,
+      );
     });
 
     test('under the shot minimum: the placeholder, no model run', () async {
@@ -191,7 +203,12 @@ void main() {
           'growth_edge': 'After a rebound, watch where Sam looks first.',
         });
         final m = FakeModel([wrong, wrong]);
-        expect(await m.engine().playerStory(story(), seed: 'p1'), isNull);
+        final r = await m.engine().playerStory(story(), seed: 'p1');
+        expect(r!['model'], kTemplateModel);
+        expect(
+          r['whats_working'],
+          playerTemplateStory(story(), seed: 'p1').whatsWorking,
+        );
         expect(m.prompts, hasLength(2));
       },
     );

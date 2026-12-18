@@ -7,14 +7,15 @@
 // Every reply is checked against the facts in code (ondevice_reply_check.dart,
 // from the LF5 bake-off). A reply with problems gets ONE retry with the
 // problems listed; if that still fails, or the model is missing, slow or
-// errors, the result is null and nothing is stored. Null shows the same "no
-// insight yet" state as a failed generation today. LF14 adds the templates
-// that fill that gap.
+// errors, the note is written from the LF14 templates instead
+// (insight_templates.dart), stored with model 'template'. So a game at or over
+// the shot minimum always gets a note, on every phone.
 //
 // Pure Dart: the model is passed in as two functions, so this file has no
 // Flutter or platform imports and is tested with a fake model.
 
 import '/courtside_iq/insight_prompts.dart';
+import '/courtside_iq/insights/insight_templates.dart';
 import '/courtside_iq/ondevice_prompts.dart';
 import '/courtside_iq/ondevice_reply_check.dart';
 
@@ -53,7 +54,8 @@ class OnDeviceInsightEngine {
   final Duration timeout;
 
   /// The `game_insights` JSON for one game, as generate-game-insight stores
-  /// it, or null when no note could be written.
+  /// it: the model's note, or the template note when the model is missing or
+  /// its reply fails the check twice.
   ///
   /// Under the shot minimum no model runs: the below-threshold placeholder is
   /// returned, exactly as the Edge Function stores it.
@@ -88,12 +90,21 @@ class OnDeviceInsightEngine {
       parse: (raw) => parseGameInsightOdResponse(raw, g, seed: seed),
       check: (r) => checkGameReply(r, g),
     );
-    if (r == null) return null;
+    if (r == null) {
+      return {
+        ...base,
+        'prompt_version': kTemplatePromptVersion,
+        'model': kTemplateModel,
+        ...gameTemplateNote(g, seed: seed).toJson(),
+        'below_threshold': false,
+      };
+    }
     return {...base, 'model': model, ...r.toJson(), 'below_threshold': false};
   }
 
   /// The `insight_json` for the player story, as generate-player-insight
-  /// stores it, or null when no story could be written. The caller handles
+  /// stores it: the model's story, or the template story when the model is
+  /// missing or its reply fails the check twice. The caller handles
   /// the under-5-games placeholder; this is only reached with a snapshot.
   ///
   /// [seed] picks between the code-written headlines; the app passes the
@@ -110,12 +121,14 @@ class OnDeviceInsightEngine {
       parse: (raw) => parsePlayerInsightOdResponse(raw, p, seed: seed),
       check: (r) => checkPlayerReply(r, p),
     );
-    if (r == null) return null;
+    final fromTemplate = r == null;
     return {
       'version': 2,
-      'model': model,
-      ...r.toJson(),
-      'prompt_version': kOnDevicePromptVersion,
+      'model': fromTemplate ? kTemplateModel : model,
+      ...(r ?? playerTemplateStory(p, seed: seed)).toJson(),
+      'prompt_version': fromTemplate
+          ? kTemplatePromptVersion
+          : kOnDevicePromptVersion,
       'generated_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
       'age_band': p.ageBand,
       'games_included_count': 5,
