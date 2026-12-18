@@ -6,6 +6,12 @@
 // Run from the repo root (Node 22+):
 //   node --experimental-strip-types scripts/bakeoff/prompt_goldens.ts
 //
+// NOTE (2026-12-17): the committed goldens and the Dart port are pinned at the
+// v3 prompts on purpose, as the on-device bake-off's "what parents saw"
+// baseline (ONDEVICE_PROMPT=v3). The Edge Functions moved to v4. Re-running
+// this script now writes v4 goldens, so only do that together with porting v4
+// to lib/courtside_iq/insight_prompts.dart.
+//
 // It slices `systemPrompt` and `buildUserPrompt` out of each index.ts rather
 // than copying them, so the goldens always reflect what is deployed in git.
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
@@ -48,7 +54,8 @@ export function prompts(c: any) {
     user: buildUserPrompt({
       firstName: c.first_name, ageBand: c.age_band, position: c.position, points: c.points,
       ppsaValue, ppsaTierLabel, astTovValue: astTovRatio(c.assist, c.turnover), assists: c.assist,
-      astTovTierLabel, disrupt, disruptTierLabel,
+      turnovers: c.turnover, astTovTierLabel, steals: c.steal, blocks: c.block,
+      rebounds: c.off_reb + c.def_reb, disruptTierLabel,
     }),
     highlight_fallback: pickHighlightMetric({ ppsa: ppsaTierLabel, disrupt: disruptTierLabel, ast_tov: astTovTierLabel }),
   };

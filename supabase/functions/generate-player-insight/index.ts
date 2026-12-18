@@ -5,13 +5,19 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getAgeBand } from "../_shared/metrics.ts";
 import { logAiUsage, withinDailyLimit, type ClaudeUsage } from "../_shared/ai_usage.ts";
+import { copyProblems, retryPrompt, scrubCopy } from "../_shared/reply_guard.ts";
 
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 const MODEL = "claude-sonnet-4-6";
-const PROMPT_VERSION = "v3";
+// v4 (2026-12-17): first name only, never a guessed he/she (the app stores no
+//   gender); plain area names instead of app labels (PPSA, AST/TOV, Effort +
+//   Disruption); level names always capitalized. Replies go through
+//   _shared/reply_guard.ts: one retry if they still break a rule, then a code
+//   fix as the last resort.
+const PROMPT_VERSION = "v4";
 const MIN_GAMES = 5;
 
 const corsHeaders = {
@@ -32,7 +38,7 @@ The story has three distinct sections. Each stands on its own and must not resta
 
 Section 1 — "whats_working" (BRIGHT SPOTS):
 - 1 to 2 sentences, max 40 words
-- Identify one clear strength anchored to a rolling trend signal (improving PPSA, consistent Solid+ efficiency, steady playmaking, disruptive defense across the window, etc.), not a single good game
+- Identify one clear strength anchored to a rolling trend signal (improving scoring efficiency, Solid or better scoring in most games, steady playmaking, defense and hustle across the window, etc.), not a single good game
 - Reference tier language (Solid, Good, Elite) only when it strengthens the point
 - Use the player's first name at least once
 - Must be specific. Do not generalize ("is doing well")
@@ -50,7 +56,9 @@ Section 3 — "growth_edge" (WATCH FOR NEXT):
 - Max 22 words. Encouraging, not prescriptive
 
 Global rules:
-- Tier hierarchy is Solid then Good then Elite. Solid is the entry level, not weak.
+- Use the player's first name. The app does not know the player's gender, so never use he, she, him, her, his, hers, himself or herself for the player. Repeat the first name or rephrase instead. This applies to every field, including the headline and growth_edge.
+- Name each area in plain words a parent knows: scoring, playmaking, and defense and hustle. Never write the app's labels PPSA, AST/TOV, or Effort + Disruption.
+- Level hierarchy is Solid then Good then Elite. Solid is the entry level, not weak. Level names are always capitalized: never write "solid" or "elite" in lowercase; if you do not mean a level, use a different word.
 - Reference trend direction (improving, stable, declining) honestly but gently
 - Never list raw stat lines; always connect patterns to growth
 - Never use em dashes ("—"). Use commas, periods, or parentheses instead. This is strict.
@@ -84,14 +92,14 @@ Games logged overall: ${args.totalGames}
 
 Rolling 5-game metrics:
 - Points per game: ${s.rolling_points_per_game?.toFixed(1) ?? "n/a"}
-- Scoring efficiency (PPSA): ${s.rolling_ppsa?.toFixed(2) ?? "n/a"}
-- Games above Solid PPSA: ${s.ppsa_games_above_solid ?? 0} of 5
-- Games above Good PPSA: ${s.ppsa_games_above_good ?? 0} of 5
-- Games above Elite PPSA: ${s.ppsa_games_above_elite ?? 0} of 5
-- Playmaking (AST/TOV): ${s.rolling_ast_tov_ratio?.toFixed(2) ?? "n/a"}
+- Scoring efficiency (points per shot attempt): ${s.rolling_ppsa?.toFixed(2) ?? "n/a"}
+- Games with scoring at Solid level or better: ${s.ppsa_games_above_solid ?? 0} of 5
+- Games with scoring at Good level or better: ${s.ppsa_games_above_good ?? 0} of 5
+- Games with scoring at Elite level: ${s.ppsa_games_above_elite ?? 0} of 5
+- Playmaking (assists per turnover): ${s.rolling_ast_tov_ratio?.toFixed(2) ?? "n/a"}
 - Assists per game: ${s.rolling_assists_per_game?.toFixed(1) ?? "n/a"}
-- Effort + Disruption (avg): ${s.rolling_disrupt_score?.toFixed(1) ?? "n/a"}
-- PPSA trend vs prior snapshot: ${s.trend_direction_ppsa ?? "stable"}
+- Defense and hustle (steals, blocks and rebounds, average score): ${s.rolling_disrupt_score?.toFixed(1) ?? "n/a"}
+- Scoring efficiency trend vs prior 5 games: ${s.trend_direction_ppsa ?? "stable"}
 
 Return JSON with this exact shape:
 {
@@ -104,15 +112,10 @@ Return JSON with this exact shape:
 }`;
 }
 
-async function callClaude(userPrompt: string): Promise<{
-  headline: string;
-  whats_working: string;
-  needs_development: string;
-  trend_direction: string | null;
-  strength_focus: string | null;
-  growth_edge: string | null;
-  usage: ClaudeUsage | null;
-}> {
+type Turn = { role: "user" | "assistant"; content: string };
+
+/** One Messages API call. Returns the raw reply text and its token usage. */
+async function callClaude(messages: Turn[]): Promise<{ raw: string; usage: ClaudeUsage | null }> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -124,7 +127,7 @@ async function callClaude(userPrompt: string): Promise<{
       model: MODEL,
       max_tokens: 800,
       system: systemPrompt,
-      messages: [{ role: "user", content: userPrompt }],
+      messages,
     }),
   });
 
@@ -136,8 +139,20 @@ async function callClaude(userPrompt: string): Promise<{
   const body = await res.json();
   const textBlock = body.content?.[0]?.text;
   if (!textBlock) throw new Error("Claude returned no text block");
+  return { raw: textBlock, usage: body.usage ?? null };
+}
 
-  const cleaned = textBlock
+interface StoryReply {
+  headline: string;
+  whats_working: string;
+  needs_development: string;
+  trend_direction: string | null;
+  strength_focus: string | null;
+  growth_edge: string | null;
+}
+
+function parseReply(raw: string): StoryReply {
+  const cleaned = raw
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
@@ -151,7 +166,60 @@ async function callClaude(userPrompt: string): Promise<{
     trend_direction: parsed.trend_direction ?? null,
     strength_focus: parsed.strength_focus ?? null,
     growth_edge: parsed.growth_edge ? stripDash(parsed.growth_edge) : null,
-    usage: body.usage ?? null,
+  };
+}
+
+function replyProblems(r: StoryReply, firstName: string): string[] {
+  return copyProblems(
+    [r.headline, r.whats_working, r.needs_development, r.growth_edge ?? ""].join(" "),
+    firstName,
+  );
+}
+
+/**
+ * Asks Claude, checks the copy (reply_guard.ts), retries once with the
+ * problems listed, and as a last resort fixes the copy in code.
+ * `calls` holds every API call made, for ai_usage logging.
+ */
+async function generateReply(userPrompt: string, firstName: string): Promise<{
+  reply: StoryReply;
+  guard: "clean" | "retried" | "scrubbed";
+  calls: Array<ClaudeUsage | null>;
+}> {
+  const first = await callClaude([{ role: "user", content: userPrompt }]);
+  const calls = [first.usage];
+  let reply = parseReply(first.raw);
+  const problems = replyProblems(reply, firstName);
+  if (problems.length === 0) return { reply, guard: "clean", calls };
+
+  try {
+    const second = await callClaude([
+      { role: "user", content: userPrompt },
+      { role: "assistant", content: first.raw },
+      { role: "user", content: retryPrompt(problems) },
+    ]);
+    calls.push(second.usage);
+    const retried = parseReply(second.raw);
+    if (retried.whats_working.trim()) reply = retried;
+    if (replyProblems(reply, firstName).length === 0) {
+      return { reply, guard: "retried", calls };
+    }
+  } catch (e) {
+    // A failed retry must not cost the parent their story: fall through and
+    // fix the first reply in code.
+    console.error("guard_retry_failed", e);
+  }
+
+  return {
+    reply: {
+      ...reply,
+      headline: scrubCopy(reply.headline, firstName),
+      whats_working: scrubCopy(reply.whats_working, firstName),
+      needs_development: scrubCopy(reply.needs_development, firstName),
+      growth_edge: reply.growth_edge === null ? null : scrubCopy(reply.growth_edge, firstName),
+    },
+    guard: "scrubbed",
+    calls,
   };
 }
 
@@ -350,9 +418,9 @@ Deno.serve(async (req) => {
     return json({ error: "rate_limited" }, 429);
   }
 
-  let claudeResp;
+  let generated;
   try {
-    claudeResp = await callClaude(userPrompt);
+    generated = await generateReply(userPrompt, firstName);
   } catch (e) {
     console.error("claude_error", e);
     // Log failures too, so error rate is visible alongside spend.
@@ -370,15 +438,23 @@ Deno.serve(async (req) => {
     return json({ error: "insight_unavailable" }, 502);
   }
 
-  await logAiUsage({
-    function_name: "generate-player-insight",
-    model: MODEL,
-    prompt_version: PROMPT_VERSION,
-    usage: claudeResp.usage,
-    user_id: player.user_id ?? null,
-    player_id: playerId,
-    game_id: latestGameId ?? null,
-  });
+  // One row per API call. The last row carries the guard outcome in
+  // error_kind ("guard_retried" / "guard_scrubbed") so how often the guard
+  // fires is visible in ai_usage. A clean first reply logs exactly as before.
+  const last = generated.calls.length - 1;
+  for (const [i, usage] of generated.calls.entries()) {
+    await logAiUsage({
+      function_name: "generate-player-insight",
+      model: MODEL,
+      prompt_version: PROMPT_VERSION,
+      usage,
+      user_id: player.user_id ?? null,
+      player_id: playerId,
+      game_id: latestGameId ?? null,
+      error_kind: i === last && generated.guard !== "clean" ? `guard_${generated.guard}` : null,
+    });
+  }
+  const claudeResp = generated.reply;
 
   const insight = {
     version: 2,
