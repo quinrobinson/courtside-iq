@@ -29,7 +29,7 @@ GameInsightInput _game({
 );
 
 void main() {
-  group('per-game v7-od', () {
+  group('per-game v7-od and later', () {
     test('states the computed tier, and the stored labels come from code', () {
       // 17 / (14 + 0.44 * 6) = 1.02: Good for 14U-18U. The first iPhone run
       // wrote "Solid" for exactly this game.
@@ -39,15 +39,18 @@ void main() {
       // v4-od got this number wrong in words 4 of 20 times; v5 never sends it.
       expect(prompt, isNot(contains('1.02')));
       expect(prompt, contains('Points: '));
-      expect(prompt, contains('Highlight: Scoring efficiency, Good level'));
+      expect(prompt, contains('Highlight: Scoring, Good level'));
 
       final r = parseGameInsightOdResponse(
         '{"text":"Sam scored 17 — well done.","summary":"Sam efficient night.",'
         '"tier_context":"Solid","highlight_metric":"effort"}',
         g,
+        seed: 'g06',
       );
       expect(r.text, 'Sam scored 17, well done.');
-      expect(r.summary, 'Efficient night');
+      // From v8-od the summary is written in code; the model's is ignored.
+      expect(r.summary, gameSummaryFor(g, seed: 'g06'));
+      expect(r.summary, isNot('Efficient night'));
       expect(r.tierContext, 'Good', reason: 'model labels are ignored');
       expect(r.highlightMetric, 'ppsa');
     });
@@ -90,7 +93,12 @@ void main() {
     });
 
     test('no age band: no tier claimed for scoring', () {
-      final prompt = buildGameInsightOdPrompt(_game(band: null), seed: 'x');
+      // A quieter game, so the scoring line is shown (from v9-od a game with
+      // another highlight shows only the points).
+      final prompt = buildGameInsightOdPrompt(
+        _game(band: null, ast: 0, stl: 0, oreb: 0, dreb: 0),
+        seed: 'x',
+      );
       expect(
         prompt,
         contains('no efficiency level, only because the age is not known'),

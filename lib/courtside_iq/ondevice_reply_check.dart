@@ -47,7 +47,8 @@ const List<String> kOnDeviceStockPhrases = [
 final _invented = RegExp(
   r'\b(fast ?breaks?|final (minutes?|moments?|seconds?)|in the paint|'
   r'perimeter|backcourt|baseline|every possession|stayed focused|attitude|'
-  r'under pressure|late in the game|crunch time)\b',
+  r'under pressure|late in the game|crunch time|front of the court|'
+  r'get(ting)? open|in transition|off the ball)\b',
   caseSensitive: false,
 );
 
@@ -81,6 +82,44 @@ final _badGrammar = RegExp(
   r'\b(that|this) \d+ (points|rebounds|assists|steals|blocks)\b'
   r'|\b(in|of) own\b'
   r'|\ba level (effort|scoring|playmaking|disruption)\b',
+  caseSensitive: false,
+);
+
+/// The app's own area labels, which read as jargon to a parent (v7-od on the
+/// iPhone: "1 rebound in effort plus disruption").
+final _appLabels = RegExp(
+  r'\b(disrupt\w*|ppsa|ast ?/ ?tov|effort (plus|\+|and) )',
+  caseSensitive: false,
+);
+
+/// Writing as if the game were still going on. The note is read after the
+/// game (v7-od: "keep building on the small gains as the game continues").
+final _gameStillGoing = RegExp(
+  r'\b(as the game (continues|goes on|progresses|wears on)|'
+  r'rest of (the|this) game|later in (the|this) game|'
+  r'(second|first) half|(first|second|third|fourth) quarter)\b',
+  caseSensitive: false,
+);
+
+/// Words belonging to each area, for the stay-on-the-highlight check. Points
+/// and scoring are always allowed: every note may say what was scored.
+/// "pass" is not here: a defense note may fairly look ahead to outlet passes.
+final _areaWords = {
+  'ast_tov': RegExp(
+    r'\b(assists?|turnovers?|playmaking|setting up teammates)\b',
+    caseSensitive: false,
+  ),
+  'disrupt': RegExp(
+    r'\b(steals?|blocks?|rebounds?|boards|glass|defen[cs]e|hustle)\b',
+    caseSensitive: false,
+  ),
+};
+
+/// "they" and friends for the player (v8-od: "how they handle scoring").
+/// Checked in the game note only, where the prompt now asks for "those" or
+/// "these" when the numbers are meant.
+final _theyForPlayer = RegExp(
+  r'\b(they|them|their|theirs|themselves)\b',
   caseSensitive: false,
 );
 
@@ -201,6 +240,49 @@ List<String> checkGameReply(GameInsightResult r, GameInsightInput g) {
     }
   }
 
+  final labels = {
+    for (final m in _appLabels.allMatches(prose)) m.group(0)!.trim(),
+  };
+  if (labels.isNotEmpty) {
+    problems.add(
+      'Used app labels (${labels.join(', ')}). Say it in plain words: '
+      'scoring, setting up teammates, defense and hustle.',
+    );
+  }
+  if (_gameStillGoing.hasMatch(prose)) {
+    problems.add('Wrote as if the game were still going on. It is over.');
+  }
+
+  if (_theyForPlayer.hasMatch(r.text)) {
+    problems.add(
+      'Used they, them or their. Use ${g.firstName}\'s name, and "those" '
+      'for the numbers.',
+    );
+  }
+
+  // Stay on the highlight: with one, no other area is mentioned. v7-od padded
+  // a 13-point game with "1 rebound"; v8-od padded with areas that did reach
+  // a level ("the 1 rebound shows there is room to grow") and wrote "a level
+  // of playmaking" in a note about scoring.
+  final highlight = pickHighlightMetric(
+    ppsa: g.ppsaTierValue,
+    disrupt: g.disruptTierValue,
+    astTov: g.astTovTierValue,
+  );
+  if (highlight != null) {
+    for (final area in _areaWords.keys) {
+      if (area != highlight && _areaWords[area]!.hasMatch(r.text)) {
+        problems.add(
+          area == 'disrupt'
+              ? 'Mentioned defense, steals, blocks or rebounds. Stay on the '
+                    'highlight.'
+              : 'Mentioned playmaking, assists or turnovers. Stay on the '
+                    'highlight.',
+        );
+      }
+    }
+  }
+
   final sentences = RegExp(r'[.!?](\s|$)').allMatches(r.text.trim()).length;
   if (sentences < 2 || sentences > 3) {
     problems.add('Write 2 or 3 sentences (this has $sentences).');
@@ -233,6 +315,17 @@ List<String> checkPlayerReply(PlayerInsightResult r, PlayerInsightInput p) {
     if (w == 0 || w > cap) {
       problems.add('$label must be 1 to $cap words (this has $w).');
     }
+  }
+
+  // v9-od: "Effort and disruption have averaged a Good level 10.5".
+  final labels = {
+    for (final m in _appLabels.allMatches(prose)) m.group(0)!.trim(),
+  };
+  if (labels.isNotEmpty) {
+    problems.add(
+      'Used app labels (${labels.join(', ')}). Say it in plain words: '
+      'scoring, playmaking, defense and hustle.',
+    );
   }
 
   final trend = p.trendDirectionPpsa ?? 'stable';

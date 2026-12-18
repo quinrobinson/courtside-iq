@@ -42,7 +42,7 @@ import 'game_row_meaning.dart' show cleanSummary;
 import 'insight_prompts.dart';
 import 'metrics_config.dart';
 
-const String kOnDevicePromptVersion = 'v7-od';
+const String kOnDevicePromptVersion = 'v10-od';
 
 String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
@@ -56,9 +56,12 @@ const String kGameInsightOdSystemPrompt =
 Rules:
 - You only have the box score facts you are given. You do NOT know how the player moved, where on the court anything happened, or when in the game it happened. Never describe movement, court locations, game moments, focus or attitude.
 - Do not just list the facts. Say what the highlight means for the player's development, in plain words a parent understands.
-- Use the player's first name. Never use he, she, him, her, his, hers, they or them for the player.
+- Use the player's first name. Never use he, she, him, her, his, hers, they, them or their for the player. For the numbers, write those or these, not they.
 - Write to the parent. Never address the child, never use quotation marks.
-- Use the levels exactly as given (Solid, Good, Elite). Solid is the first level and is a good thing. A level belongs to a whole area (Scoring efficiency, Playmaking, Effort + Disruption), never to one count like rebounds or steals. Never write "solid" in lowercase.
+- Use the levels exactly as given (Solid, Good, Elite). Solid is the first level and is a good thing. A level belongs to a whole area (scoring, playmaking, or defense and hustle), never to one count like rebounds or steals. Never write "solid" in lowercase.
+- Name areas in plain words a parent uses: scoring, setting up teammates, defense and hustle. Never use app labels or abbreviations such as disruption, PPSA or AST/TOV.
+- Stay on the highlight: write only about the area in the Highlight line, plus the points. Never mention any other area or its counts.
+- The game is over. Never write as if it is still going on.
 - Only state what the facts say. Never say a player did not score if Points is above 0. Never describe effort or defense if steals, blocks and rebounds are all 0.
 - Mention at least one count from the facts (points, assists, steals, rebounds or blocks), with the exact number.
 - Plain, specific words. Never use: worth celebrating, shines, incredible, remarkable, exceptional, outstanding, proving.
@@ -66,13 +69,11 @@ Rules:
 
 Example facts:
 - Player: Jamie, Forward, 11U-13U
-- Points: 9 scored. Efficiency: made good use of shot attempts: Good level
-- Playmaking: 1 assist and 2 turnovers, not rated yet
-- Effort + Disruption: 3 steals, 1 block, 8 rebounds: Elite level
-- Highlight: Effort + Disruption, Elite level
+- Points: 9 scored. Scoring: made good use of shot attempts: Good level
+- Defense and hustle: 3 steals, 1 block, 8 rebounds: Elite level
+- Highlight: Defense and hustle, Elite level
 Example note:
-Jamie was everywhere on the glass with 8 rebounds, and together with 3 steals and a block that is Elite level effort and disruption. That kind of work does not depend on shots falling, which is exactly what makes it such a reliable part of Jamie's game. Next game, see whether those rebounds start turning into quick outlet passes.
-Example summary: Eight rebounds and Elite effort''';
+Jamie was everywhere on the glass with 8 rebounds, and with 3 steals and a block on top, that is Elite level defense and hustle. That kind of work does not depend on shots falling, which makes it one of the most reliable parts of Jamie's game. Next game, see whether those rebounds start turning into quick outlet passes.''';
 
 /// What to close the note with. Chosen in code so a season of notes varies.
 const List<String> _gameClosings = [
@@ -80,6 +81,12 @@ const List<String> _gameClosings = [
   'End with what this game shows about where the player is growing.',
   'End with what one number from the facts means for the next step in the player\'s development.',
 ];
+
+/// A quieter game always closes on growth, never on something to watch for:
+/// with no highlight to tie it to, v8-od invented movement ("watch how Riley
+/// moves to the front of the court early to get open").
+const String _quietClosing =
+    'End with what this game shows about where the player is growing.';
 
 /// For a game with no highlight: the one real positive the note is built
 /// around, picked in code. v5-od left the choice to the model, which
@@ -102,21 +109,66 @@ String quietGamePositive(GameInsightInput g) {
   return 'played the game; keep the note short and encouraging';
 }
 
+/// Area names as the model sees them: plain words, never the app's labels.
+/// v7-od copied "Effort + Disruption" into a note ("1 rebound in effort plus
+/// disruption"), which reads as jargon to a parent.
 String _metricName(String key) => switch (key) {
-  'ppsa' => 'Scoring efficiency',
+  'ppsa' => 'Scoring',
   'ast_tov' => 'Playmaking',
-  'disrupt' => 'Effort + Disruption',
+  'disrupt' => 'Defense and hustle',
   _ => key,
 };
 
-/// The closing angle for one game: stable for the same game, varied across
-/// games. [seed] is anything that differs per game (the game id in the app).
-String gameClosingFor(String seed) {
+int _hash(String seed) {
   var h = 0;
   for (final c in seed.codeUnits) {
     h = (h * 31 + c) & 0x7fffffff;
   }
-  return _gameClosings[h % _gameClosings.length];
+  return h;
+}
+
+/// The closing angle for one game: stable for the same game, varied across
+/// games. [seed] is anything that differs per game (the game id in the app).
+String gameClosingFor(String seed) =>
+    _gameClosings[_hash(seed) % _gameClosings.length];
+
+/// The one-line summary for the games list, written in code from the
+/// highlight (v8-od). v7-od left it to the model, which led a 13-point game
+/// at a Good scoring level with "1 rebound and effort". Null for a game with
+/// no highlight: the app then derives the row line itself, as it does today
+/// when a summary is missing.
+String? gameSummaryFor(GameInsightInput g, {required String seed}) {
+  final highlight = pickHighlightMetric(
+    ppsa: g.ppsaTierValue,
+    disrupt: g.disruptTierValue,
+    astTov: g.astTovTierValue,
+  );
+  if (highlight == null) return null;
+  final level = _tierOf(g, highlight)!.label;
+  final rebounds = g.offReb + g.defReb;
+  final options = switch (highlight) {
+    'ppsa' => [
+      if (g.points > 0) '${_count(g.points, 'point', 'points')} on smart shots',
+      'Making shot chances count',
+      '$level level scoring',
+    ],
+    'ast_tov' => [
+      'Setting teammates up to score',
+      if (g.assist > 0)
+        '${_count(g.assist, 'assist', 'assists')} for teammates',
+      '$level level playmaking',
+    ],
+    _ => [
+      'Hustle all over the floor',
+      if (rebounds > 0)
+        '${_count(rebounds, 'rebound', 'rebounds')} and real hustle',
+      '$level level defense and hustle',
+    ],
+  };
+  return cleanSummary(
+    options[_hash('$seed/summary') % options.length],
+    firstName: g.firstName,
+  );
 }
 
 GameTier? _tierOf(GameInsightInput g, String metric) => switch (metric) {
@@ -152,32 +204,33 @@ String buildGameInsightOdPrompt(GameInsightInput g, {required String seed}) {
   final effort = g.disruptTierValue == null
       ? '$effortCounts, not at a level yet'
       : '$effortCounts: ${g.disruptTierValue!.label} level';
+  // With a highlight, an area that reached no level is left out (v7-od
+  // padded a 13-point game with "1 rebound"). v9-od went further and showed
+  // only the highlight, and the model filled the gap with invented movement
+  // ("movement to open space", "fast transitions"): 5 of 20 shippable
+  // against v8-od's 9. So v10-od keeps v8-od's facts; the reply check is
+  // what stops a second area being dragged in.
+  final showPlaymaking = highlight == null || g.astTovTierValue != null;
+  final showEffort = highlight == null || g.disruptTierValue != null;
 
   final String highlightLine;
-  final String summaryRule;
   if (highlight == null) {
     highlightLine =
         'Highlight: a quieter game. Build the note around this real positive: ${quietGamePositive(g)}. '
         'Never mention levels that were not reached or what did not happen.';
-    summaryRule = 'Warm and forward-looking. Never mention levels.';
   } else {
     highlightLine =
-        'Highlight: ${_metricName(highlight)}, ${_tierOf(g, highlight)!.label} level. Lead with this.';
-    summaryRule = 'Say what stood out, as a natural phrase.';
+        'Highlight: ${_metricName(highlight)}, ${_tierOf(g, highlight)!.label} level. Lead with this and stay on it.';
   }
 
   return '''Facts:
 - Player: ${g.firstName}${g.position == null ? '' : ', ${g.position}'}${band == null ? '' : ', $band'}
-- Points: ${g.points} scored. Efficiency: $scoring
-- Playmaking: $playmaking
-- Effort + Disruption: $effort
-- $highlightLine
+- Points: ${g.points} scored. Scoring: $scoring
+${showPlaymaking ? '- Playmaking: $playmaking\n' : ''}${showEffort ? '- Defense and hustle: $effort\n' : ''}- $highlightLine
 
-Write:
-- text: 2 or 3 sentences to the parent. ${gameClosingFor(seed)}
-- summary: a headline for a list of games, at most 40 characters, no name, no pronoun, sentence case, no period. $summaryRule
+Write text: 2 or 3 sentences to the parent. ${highlight == null ? _quietClosing : gameClosingFor(seed)}
 
-Return JSON: {"text": "...", "summary": "..."}''';
+Return JSON: {"text": "..."}''';
 }
 
 /// Drops stray punctuation left after the last sentence. v6-od ended one note
@@ -185,8 +238,13 @@ Return JSON: {"text": "...", "summary": "..."}''';
 String trimTrailingJunk(String s) =>
     s.replaceFirst(RegExp(r'(?<=[.!?])[\s,;:]+$'), '').trimRight();
 
-/// Reply -> stored shape. The model's own labels, if any, are ignored.
-GameInsightResult parseGameInsightOdResponse(String raw, GameInsightInput g) {
+/// Reply -> stored shape. The summary line comes from code (v8-od), from the
+/// same [seed] the prompt used; any summary or labels in the reply are ignored.
+GameInsightResult parseGameInsightOdResponse(
+  String raw,
+  GameInsightInput g, {
+  String seed = '',
+}) {
   final parsed = decodeInsightReply(raw);
   final text = trimTrailingJunk(stripEmDashes(parsed['text']));
   if (text.trim().isEmpty) {
@@ -197,13 +255,9 @@ GameInsightResult parseGameInsightOdResponse(String raw, GameInsightInput g) {
     disrupt: g.disruptTierValue,
     astTov: g.astTovTierValue,
   );
-  final summary = parsed['summary'];
   return GameInsightResult(
     text: text,
-    summary: cleanSummary(
-      summary is String ? summary : null,
-      firstName: g.firstName,
-    ),
+    summary: gameSummaryFor(g, seed: seed),
     highlightMetric: highlight,
     tierContext: highlight == null ? null : _tierOf(g, highlight)!.label,
   );
@@ -221,17 +275,18 @@ Rules:
 - In whats_working and needs_development, describe patterns across games only. Never invent game situations (fast breaks, final minutes, specific plays).
 - Use the player's first name. Never use he, she, him, her, his, hers, they or them for the player.
 - Levels are Solid, then Good, then Elite. Solid is the first level and is a good thing.
+- Name areas in plain words a parent uses: scoring, playmaking, defense and hustle. Never use app labels or abbreviations such as disruption, PPSA or AST/TOV, and never quote a raw score.
 - Frame the growth area as the next layer, never as a weakness. Never use: weak, poor, struggling, bad at, needs to.
 - Plain, specific words. Never use: worth celebrating, shines, incredible, remarkable, exceptional, outstanding, proving. Never write "solid" in lowercase.
 - Never use em dashes. End every sentence with a period.
 
 Example facts:
 - Player: Jamie, Forward, 11U-13U
-- Main strength: effort and disruption. Evidence: Effort + Disruption averaged 10.5 a game, Good level
+- Main strength: defense and hustle: steals, blocks and rebounds. Evidence: Good level defense and hustle across the last 5 games
 - Scoring efficiency trend: stable. Mention it in one short, gentle clause.
 - Area to grow: playmaking, reading when to pass and when to attack
 Example story:
-whats_working: Jamie's effort and disruption has averaged a Good level 10.5 across the last five games, and with scoring holding steady, that work is a dependable part of every game.
+whats_working: Jamie's defense and hustle has stayed at a Good level across the last five games, and with scoring holding steady, that work is a dependable part of every game.
 needs_development: The next layer is playmaking: reading when to keep attacking and when a teammate is in a better spot.
 growth_edge: After Jamie grabs a rebound, watch whether the first look goes up the floor to a teammate.''';
 
@@ -258,7 +313,9 @@ String strengthEvidenceFor(PlayerInsightInput p, String strength) {
     'playmaking' =>
       '${f(p.rollingAstTovRatio, 1)} assists for every turnover across the last 5 games',
     'disruption' =>
-      'Effort + Disruption averaged ${f(p.rollingDisruptScore, 1)} a game',
+      // No raw score: v9-od copied "Effort and disruption ... 10.5" into a
+      // story, a label and a number that mean nothing to a parent.
+      'Good level defense and hustle across the last 5 games',
     _ =>
       'Solid or better scoring efficiency in ${p.ppsaGamesAboveSolid ?? 0} of the last 5 games',
   };
@@ -268,7 +325,7 @@ String _strengthWords(String s) => switch (s) {
   'scoring' => 'scoring efficiency, making good use of shots',
   'playmaking' =>
     'playmaking, taking care of the ball while creating for others',
-  'disruption' => 'effort and disruption: steals, blocks and rebounds',
+  'disruption' => 'defense and hustle: steals, blocks and rebounds',
   _ => 'consistency, showing up at a steady level game after game',
 };
 
@@ -287,7 +344,7 @@ String growthAreaFor(PlayerInsightInput p, String strength) {
   }
   if (strength != 'disruption' &&
       (p.rollingDisruptScore ?? 0) < kDisruptGoodMin) {
-    return 'effort and disruption: steals, blocks and rebounds';
+    return 'defense and hustle: steals, blocks and rebounds';
   }
   // Everything is already at a good level: the next layer is creating more,
   // not fixing anything.
