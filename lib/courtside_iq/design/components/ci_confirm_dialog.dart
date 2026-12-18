@@ -96,3 +96,54 @@ Future<bool> showCiConfirmDialog(
   // A tap outside returns null, and null is not consent.
   return result ?? false;
 }
+
+/// The one-button alert (371:1910): the same card as the confirm, a title, a
+/// line, and a single ink pill. For an outcome the parent only needs to read,
+/// like "Backup saved". A tap outside closes it too; nothing is being agreed.
+Future<void> showCiAlertDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String buttonLabel = 'Got it',
+}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) {
+      final c = CiColors.of(context);
+      return Dialog(
+        backgroundColor: c.bg,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 39),
+        shape: const RoundedRectangleBorder(borderRadius: CiRadius.dialogR),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              CiSpace.screen, 28, CiSpace.screen, CiSpace.s5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: CiType.h3
+                    .copyWith(color: c.text, fontWeight: CiWeight.extraBold),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: CiType.bodySm
+                    .copyWith(color: c.textSoft, height: 20 / 14),
+              ),
+              const SizedBox(height: 18),
+              CiButton(
+                label: buttonLabel,
+                style: CiButtonStyle.primary,
+                expand: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

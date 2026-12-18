@@ -14,11 +14,14 @@
 //
 // Read once at launch, so every check after that is synchronous.
 
+import 'dart:async';
+
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_row_source.dart';
 import '/courtside_iq/local_store/move_to_phone.dart';
 import '/features/games/games_revision.dart';
 import '/features/players/players_revision.dart';
+import 'backup_service.dart';
 import 'local_database.dart';
 import 'local_first_flag.dart';
 
@@ -79,6 +82,8 @@ Future<void> loadPhoneMoveState() async {
     _moveStatus = await readMoveStatus(db);
     _movedUid = await readMovedOwner(db);
     _phoneOwner = await readOrMakePhoneOwner(db);
+    // A moved parent whose photo download failed last time gets another try.
+    if (_moveStatus == kMoveDone) unawaited(copyLinkedPhotosNow());
   } catch (_) {
     // An unreadable phone database is treated as "not moved": the parent stays
     // on the server, which is where their games safely are.
@@ -136,6 +141,9 @@ class PhoneMovePolicy implements MovePolicy {
     _movedUid = uid;
     _phoneOwner = uid;
     notePhoneSettled(kMoveDone);
+    // Player photos are still links to the server's storage; bring them onto
+    // the phone now, while it is reachable (best effort, retried at launch).
+    unawaited(copyLinkedPhotosNow());
     // D1: the account is not needed again. Signing out here means nothing on
     // the phone can reach the server by accident later. RevenueCat is left
     // signed in as this uid on purpose, so a past subscriber stays Premium.

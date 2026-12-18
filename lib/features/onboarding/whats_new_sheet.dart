@@ -16,10 +16,10 @@
 // gauge are drawn here, inline, in the same 1.75 monochrome language.
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '/courtside_iq/design/ci_theme.dart';
 import '/courtside_iq/design/components/ci_button.dart';
+import '/courtside_iq/design/components/ci_feature_row.dart';
 import '/courtside_iq/design/components/ci_logo_mark.dart';
 import '/courtside_iq/design/components/ci_nav_icon.dart';
 import '/courtside_iq/design/components/ci_sheet.dart';
@@ -84,21 +84,21 @@ class CiWhatsNewSheet extends StatelessWidget {
                           style: CiType.bodySm.copyWith(color: c.textMuted),
                         ),
                         const SizedBox(height: CiSpace.s7),
-                        _Feature(
-                          glyph: _svgGlyph(_shield, c.text),
+                        CiFeatureRow(
+                          glyph: CiSvgGlyph(kCiGlyphShield, color: c.text),
                           title: "Everything's safe",
                           body: "Every player, game, and stat you've logged is "
                               "right where you left it.",
                         ),
                         const SizedBox(height: CiSpace.s5),
-                        _Feature(
-                          glyph: _svgGlyph(_gauge, c.text),
+                        CiFeatureRow(
+                          glyph: CiSvgGlyph(_gauge, color: c.text),
                           title: 'Growth IQ',
                           body: 'One age-adjusted score for how each player is '
                               'developing.',
                         ),
                         const SizedBox(height: CiSpace.s5),
-                        _Feature(
+                        CiFeatureRow(
                           // The AI mark, kept to the AI feature.
                           glyph: CiSpark(size: 24, color: c.text),
                           title: 'Development story',
@@ -106,7 +106,7 @@ class CiWhatsNewSheet extends StatelessWidget {
                               'player is growing.',
                         ),
                         const SizedBox(height: CiSpace.s5),
-                        _Feature(
+                        CiFeatureRow(
                           glyph: CiNavIconGlyph(
                               icon: CiNavIcon.games, color: c.text, size: 24),
                           title: 'A faster live tracker',
@@ -140,67 +140,6 @@ class CiWhatsNewSheet extends StatelessWidget {
     );
   }
 }
-
-/// A tinted 24pt glyph centred in the 48 sunk tile the rows share.
-Widget _svgGlyph(String svg, Color color) => SizedBox(
-      width: 24,
-      height: 24,
-      child: SvgPicture.string(
-        svg,
-        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-      ),
-    );
-
-class _Feature extends StatelessWidget {
-  const _Feature({required this.glyph, required this.title, required this.body});
-
-  final Widget glyph;
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = CiColors.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: c.surfaceSunk,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.border),
-          ),
-          child: glyph,
-        ),
-        const SizedBox(width: CiSpace.s4),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 2),
-              Text(title, style: CiType.rowTitle.copyWith(color: c.text)),
-              const SizedBox(height: 3),
-              Text(body, style: CiType.bodyXs.copyWith(color: c.textMuted)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// Drawn here because they are not part of the nav set: the same 24-box, 1.75
-// stroke, rounded-join language as CiNavIcon so they sit beside it cleanly.
-const String _shield =
-    '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" '
-    'xmlns="http://www.w3.org/2000/svg">'
-    '<path d="M12 3L19 5.4V11C19 15.4 16.1 18.8 12 20.2C7.9 18.8 5 15.4 5 11V5.4L12 3Z" '
-    'stroke="#FFFFFF" stroke-width="1.75" stroke-linejoin="round"/>'
-    '<path d="M9 11.6L11.1 13.7L15 9.4" stroke="#FFFFFF" stroke-width="1.75" '
-    'stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const String _gauge =
     '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" '
