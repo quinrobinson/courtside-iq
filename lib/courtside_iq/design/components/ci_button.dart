@@ -9,6 +9,9 @@
 //   Secondary  surface fill, 1px border, ink label
 //   Lime       lime fill,   INK label
 //   Orange     orange fill, INK label
+//   Outline    no fill, 1px border and label in the ground's text colour
+//              (LF17: "Try later" on Couldn't finish. Drawn by hand in Figma
+//              1389:6645; to become a Button variant there)
 //
 // Lime and orange labels are ink, never white. That is the locked on-accent
 // rule and it is why those two styles read `c.onAccent` rather than a
@@ -20,7 +23,7 @@ import '../tokens/ci_colors.dart';
 import '../tokens/ci_metrics.dart';
 import '../tokens/ci_type.dart';
 
-enum CiButtonStyle { primary, secondary, lime, orange }
+enum CiButtonStyle { primary, secondary, lime, orange, outline }
 
 enum CiButtonSize { md, sm }
 
@@ -72,6 +75,7 @@ class CiButton extends StatelessWidget {
       CiButtonStyle.secondary => (c.surface, c.text, c.border),
       CiButtonStyle.lime => (c.accentGood, c.onAccent, null),
       CiButtonStyle.orange => (c.accentEnergy, c.onAccent, null),
+      CiButtonStyle.outline => (Colors.transparent, c.text, c.text),
     };
 
     final textStyle = (md ? CiType.rowTitle : CiType.buttonSm).copyWith(color: fg);
