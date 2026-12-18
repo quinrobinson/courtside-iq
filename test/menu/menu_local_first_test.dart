@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:courtside_i_q/backend/local/backup_service.dart' show backupRevision;
 import 'package:courtside_i_q/courtside_iq/design/ci_theme.dart';
 import 'package:courtside_i_q/features/home/entitlement_status.dart';
 import 'package:courtside_i_q/features/menu/account_repository.dart';
@@ -21,8 +22,11 @@ class _NoAccount implements AccountRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-Future<_NoAccount> _pump(WidgetTester tester,
-    {EntitlementStatus status = EntitlementStatus.never}) async {
+Future<_NoAccount> _pump(
+  WidgetTester tester, {
+  EntitlementStatus status = EntitlementStatus.never,
+  Future<DateTime?> Function()? lastBackup,
+}) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(() {
@@ -30,15 +34,18 @@ Future<_NoAccount> _pump(WidgetTester tester,
     tester.view.resetDevicePixelRatio();
   });
   final repo = _NoAccount();
-  await tester.pumpWidget(MaterialApp(
-    theme: CiTheme.base(),
-    home: MenuPage(
-      localFirst: true,
-      repository: repo,
-      entitlementReader: () async => status,
-      versionReader: () async => 'Courtside IQ · v2.2.0 (Build 310)',
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: CiTheme.base(),
+      home: MenuPage(
+        localFirst: true,
+        repository: repo,
+        entitlementReader: () async => status,
+        versionReader: () async => 'Courtside IQ · v2.2.0 (Build 310)',
+        lastBackupReader: lastBackup ?? () async => null,
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
   return repo;
 }
@@ -47,7 +54,16 @@ void main() {
   testWidgets('carries the frame\'s groups and rows', (tester) async {
     await _pump(tester);
     expect(find.text('PREMIUM'), findsOneWidget);
+    expect(find.text('YOUR DATA'), findsOneWidget);
     expect(find.text('SUPPORT'), findsOneWidget);
+    for (final t in const [
+      'Save a backup file',
+      'Open a backup file',
+      'Delete all data',
+      'Never',
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: '$t is missing');
+    }
     for (final t in const [
       'Help Center',
       'Send Feedback',
@@ -78,5 +94,19 @@ void main() {
   testWidgets('the Premium row reports the plan', (tester) async {
     await _pump(tester, status: EntitlementStatus.premium);
     expect(find.text('Premium'), findsNWidgets(2)); // the row and its value
+  });
+
+  testWidgets('the backup date updates when a backup is saved elsewhere',
+      (tester) async {
+    // The Menu is a tab the shell keeps alive; a save from Today's reminder
+    // must still reach it (found on device 2026-12-18).
+    DateTime? saved;
+    await _pump(tester, lastBackup: () async => saved);
+    expect(find.text('Never'), findsOneWidget);
+    saved = DateTime(2026, 12, 18, 12);
+    backupRevision.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('Never'), findsNothing);
+    expect(find.text('Dec 18'), findsOneWidget);
   });
 }

@@ -33,6 +33,7 @@ import '/courtside_iq/design/tokens/ci_metrics.dart';
 import '/courtside_iq/design/tokens/ci_type.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
+import '/features/menu/backup_flows.dart';
 import '/features/players/birth_date_gate.dart';
 import '/features/players/info_copy.dart';
 import '/features/players/players_revision.dart';
@@ -114,6 +115,9 @@ class _TodayPageState extends State<TodayPage> {
         // A birth date added from the prompt changes the age band, and the
         // header is built on it.
         if (mounted) _refresh();
+        // Then, on local-first phones, "Keep a backup" if it is due (LF17
+        // PR 3). After the birth-date prompt so two sheets never stack.
+        if (mounted) maybeShowBackupReminder(context);
       });
     });
   }
