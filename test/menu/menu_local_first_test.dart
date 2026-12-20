@@ -10,6 +10,7 @@ import 'package:courtside_i_q/features/app_lock/app_lock_gate.dart';
 import 'package:courtside_i_q/features/home/entitlement_status.dart';
 import 'package:courtside_i_q/features/menu/account_repository.dart';
 import 'package:courtside_i_q/features/menu/menu_page.dart';
+import 'package:courtside_i_q/features/premium/entitlement_revision.dart';
 
 Future<bool> _no() async => false;
 Future<bool> _yes() async => true;
@@ -35,6 +36,7 @@ class _NoAccount implements AccountRepository {
 Future<_NoAccount> _pump(
   WidgetTester tester, {
   EntitlementStatus status = EntitlementStatus.never,
+  Future<EntitlementStatus> Function()? entitlement,
   Future<DateTime?> Function()? lastBackup,
   Future<bool> Function()? restore,
   AppLockActions appLock = const _LockOff(),
@@ -53,7 +55,7 @@ Future<_NoAccount> _pump(
       home: MenuPage(
         localFirst: true,
         repository: repo,
-        entitlementReader: () async => status,
+        entitlementReader: entitlement ?? () async => status,
         versionReader: () async => 'Courtside IQ · v2.2.0 (Build 310)',
         lastBackupReader: lastBackup ?? () async => null,
         restorePurchases: restore ?? () async => false,
@@ -128,7 +130,17 @@ void main() {
 
   testWidgets('Restore purchases: found flips the row, none says so',
       (tester) async {
-    await _pump(tester, restore: () async => true);
+    // As RevenueCat does: after a restore that finds a purchase, reading
+    // the customer again says Premium.
+    var status = EntitlementStatus.never;
+    await _pump(
+      tester,
+      entitlement: () async => status,
+      restore: () async {
+        status = EntitlementStatus.premium;
+        return true;
+      },
+    );
     expect(find.text('Restore purchases'), findsOneWidget);
     await tester.tap(find.text('Restore purchases'));
     await tester.pumpAndSettle();
@@ -139,6 +151,21 @@ void main() {
     await tester.pump();
     expect(find.text('Nothing to restore on this account.'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('a purchase made elsewhere updates the Premium row',
+      (tester) async {
+    // LF16 on the iPhone: a lifetime purchase from the paywall left this row
+    // on "Expired" until the app restarted.
+    var status = EntitlementStatus.lapsed;
+    await _pump(tester, entitlement: () async => status);
+    expect(find.text('Expired'), findsOneWidget);
+
+    status = EntitlementStatus.premium;
+    notifyEntitlementChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('Expired'), findsNothing);
+    expect(find.text('Premium'), findsNWidgets(2), reason: 'row label and value');
   });
 
   group('PRIVACY: App lock (LF17 PR 5)', () {
