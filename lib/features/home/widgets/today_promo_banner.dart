@@ -30,6 +30,11 @@ enum TodayPromoPurpose {
   /// Was premium, now expired. Asks them back: "Your Premium has ended",
   /// orange - attention, not alarm, and never framed as a failure.
   lapse,
+
+  /// Local-first, iOS: a past subscriber now has lifetime, but the old plan
+  /// will still renew (1393:6728). Orange "Cancel" opens Apple's page. The
+  /// line carries the renewal date, so the caller passes it as [detail].
+  cancelOld,
 }
 
 class TodayPromoBanner extends StatelessWidget {
@@ -38,9 +43,13 @@ class TodayPromoBanner extends StatelessWidget {
     required this.purpose,
     this.onTap,
     this.compact = false,
+    this.detail,
   });
 
   final TodayPromoPurpose purpose;
+
+  /// The subtitle, for purposes whose line depends on data (cancelOld).
+  final String? detail;
   final VoidCallback? onTap;
 
   /// The 60-tall strip from Player Profile — Locked (663:2584): no logo mark,
@@ -53,11 +62,20 @@ class TodayPromoBanner extends StatelessWidget {
   final bool compact;
 
   bool get _isUpgrade => purpose == TodayPromoPurpose.upgrade;
+  bool get _isCancel => purpose == TodayPromoPurpose.cancelOld;
 
-  String get _title =>
-      _isUpgrade ? 'Unlock Premium' : 'Your Premium has ended';
+  String get _title => _isCancel
+      ? 'Cancel your old subscription'
+      : _isUpgrade
+          ? 'Unlock Premium'
+          : 'Your Premium has ended';
 
   String get _subtitle {
+    if (_isCancel) {
+      return detail ??
+          "Courtside IQ is yours for life. Cancel it so you aren't charged "
+              'again.';
+    }
     if (compact) {
       return _isUpgrade
           ? 'High-level stats only. Upgrade to unlock the rest.'
@@ -68,7 +86,11 @@ class TodayPromoBanner extends StatelessWidget {
         : 'Renew to keep trends, insights, and the full story.';
   }
 
-  String get _cta => _isUpgrade ? 'See plans' : 'Renew';
+  String get _cta => _isCancel
+      ? 'Cancel'
+      : _isUpgrade
+          ? 'See plans'
+          : 'Renew';
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +137,9 @@ class TodayPromoBanner extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(_subtitle,
                           style: CiType.bodyXs.copyWith(color: c.textMuted),
-                          maxLines: 1,
+                          // The cancel line names a date and must not be cut
+                          // off (1393:6728 wraps it over two lines).
+                          maxLines: _isCancel ? 2 : 1,
                           overflow: TextOverflow.ellipsis),
                     ],
                   ),

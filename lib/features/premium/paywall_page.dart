@@ -13,6 +13,8 @@
 // "Subscribe", because weekly has no trial and promising one would be the
 // "Save to unlock" mistake in the one place it costs money.
 
+import '/backend/local/local_first_flag.dart';
+import '/features/premium/lifetime_status.dart' show kFallbackLifetimePrice;
 import 'package:flutter/material.dart';
 
 import '/courtside_iq/design/ci_theme.dart';
@@ -45,7 +47,12 @@ class PaywallPage extends StatefulWidget {
     this.onOpenTerms,
     this.onOpenPrivacy,
     this.onManage = openStoreSubscriptions,
+    this.localFirst,
   });
+
+  /// Sells the one lifetime unlock instead of the two subscriptions (LF17
+  /// PR 4, frame 1390:6687). Defaults to the build flag; tests pass it.
+  final bool? localFirst;
 
   final PaywallRepository repository;
 
@@ -108,6 +115,11 @@ class _PaywallPageState extends State<PaywallPage> {
     super.dispose();
   }
 
+  bool get _localFirst => widget.localFirst ?? kLocalFirstBuild;
+
+  String get _lifetimePrice =>
+      _offer.lifetime?.price ?? kFallbackLifetimePrice;
+
   Future<void> _load() async {
     // Already a subscriber? Do not sell to them - show the confirmation the
     // frame draws for exactly this.
@@ -117,6 +129,15 @@ class _PaywallPageState extends State<PaywallPage> {
     }
     final offer = await widget.repository.loadOffer();
     if (!mounted) return;
+    // Local-first sells one thing and shows it even before the store answers,
+    // at the fallback price; a tap with no product says it didn't go through.
+    if (_localFirst) {
+      setState(() {
+        _offer = offer;
+        _phase = _Phase.ready;
+      });
+      return;
+    }
     // No plans loaded is the error state (243:1386, "We couldn't load
     // plans"), not a ready paywall with a dead button. Selling nothing is
     // worse than saying the store is unreachable.
@@ -142,8 +163,16 @@ class _PaywallPageState extends State<PaywallPage> {
   String get _weeklyPrice => _offer.weekly?.price ?? kFallbackWeeklyPrice;
 
   Future<void> _buy() async {
-    final plan = _selectedPlan;
-    if (plan == null) return;
+    final plan = _localFirst ? _offer.lifetime : _selectedPlan;
+    if (plan == null) {
+      if (_localFirst) {
+        setState(() {
+          _purchaseFailed = true;
+          _phase = _Phase.error;
+        });
+      }
+      return;
+    }
 
     setState(() => _phase = _Phase.processing);
     final outcome = await widget.repository.purchase(plan.packageId);
@@ -355,6 +384,19 @@ class _PaywallPageState extends State<PaywallPage> {
                 ),
               ),
               Container(height: CiSpace.hairline, color: c.hairline),
+              if (_localFirst) ...[
+                _PlanRow(
+                  title: PaywallCopy.lifetimeTitle,
+                  sub: PaywallCopy.lifetimeSub,
+                  price: _lifetimePrice,
+                  per: PaywallCopy.lifetimePer,
+                  selected: true,
+                  enabled: true,
+                  showRadio: false,
+                  onTap: () {},
+                ),
+                Container(height: CiSpace.hairline, color: c.hairline),
+              ] else ...[
               _PlanRow(
                 title: PaywallCopy.monthlyTitle,
                 sub: PaywallCopy.monthlySub,
@@ -376,6 +418,7 @@ class _PaywallPageState extends State<PaywallPage> {
                 onTap: () => setState(() => _selected = _Plan.weekly),
               ),
               Container(height: CiSpace.hairline, color: c.hairline),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   _gutter,
@@ -385,16 +428,20 @@ class _PaywallPageState extends State<PaywallPage> {
                 ),
                 child: CiButton(
                   // Trial claim follows the plan, never the frame's fixed label.
-                  label: (_selectedPlan?.hasTrial ?? true)
-                      ? PaywallCopy.cta
-                      : PaywallCopy.ctaNoTrial,
+                  label: _localFirst
+                      ? PaywallCopy.lifetimeCta
+                      : (_selectedPlan?.hasTrial ?? true)
+                          ? PaywallCopy.cta
+                          : PaywallCopy.ctaNoTrial,
                   style: CiButtonStyle.lime,
                   expand: true,
-                  onPressed: _offer.hasAny ? _buy : null,
+                  onPressed: _localFirst || _offer.hasAny ? _buy : null,
                 ),
               ),
               Text(
-                paywallLegalLine(_monthlyPrice),
+                _localFirst
+                    ? PaywallCopy.lifetimeLegal
+                    : paywallLegalLine(_monthlyPrice),
                 style: CiType.caption.copyWith(color: c.textFaint),
               ),
               const SizedBox(height: CiSpace.s3),
@@ -482,7 +529,11 @@ class _PlanRow extends StatelessWidget {
     required this.enabled,
     required this.onTap,
     this.badge,
+    this.showRadio = true,
   });
+
+  /// False for the single lifetime row: nothing to choose between.
+  final bool showRadio;
 
   final String title;
   final String sub;
@@ -517,8 +568,10 @@ class _PlanRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: _gutter),
               child: Row(
                 children: [
-                  _Radio(selected: selected),
-                  const SizedBox(width: CiSpace.s3),
+                  if (showRadio) ...[
+                    _Radio(selected: selected),
+                    const SizedBox(width: CiSpace.s3),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
