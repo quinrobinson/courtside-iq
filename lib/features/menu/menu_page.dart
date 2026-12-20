@@ -145,6 +145,11 @@ class _MenuPageState extends State<MenuPage> {
     // A backup saved from Today's reminder, or opened, must update the date
     // here: the Menu tab stays alive, so initState alone reads it once.
     svc.backupRevision.addListener(_onBackupChanged);
+    // The same for Premium: a purchase or restore made from the paywall (or
+    // a renewal RevenueCat reports) must reach this row. Found on the iPhone
+    // in LF16: a sandbox lifetime purchase left the row on "Expired" until
+    // the app restarted.
+    entitlementRevision.addListener(_loadEntitlement);
     _load();
     if (_localFirst) _loadLock();
   }
@@ -198,6 +203,7 @@ class _MenuPageState extends State<MenuPage> {
   @override
   void dispose() {
     svc.backupRevision.removeListener(_onBackupChanged);
+    entitlementRevision.removeListener(_loadEntitlement);
     super.dispose();
   }
 
@@ -242,8 +248,7 @@ class _MenuPageState extends State<MenuPage> {
       if (mounted) setState(() => _profile = profile);
     }
 
-    final status = await widget.entitlementReader();
-    if (mounted) setState(() => _entitlement = status);
+    await _loadEntitlement();
     try {
       final version = await widget.versionReader();
       if (mounted) setState(() => _version = version);
@@ -251,6 +256,11 @@ class _MenuPageState extends State<MenuPage> {
       // A missing version line is a cosmetic loss. Failing the whole screen
       // over it would not be.
     }
+  }
+
+  Future<void> _loadEntitlement() async {
+    final status = await widget.entitlementReader();
+    if (mounted) setState(() => _entitlement = status);
   }
 
   /// The plan, or nothing until it is known.
