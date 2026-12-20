@@ -255,7 +255,8 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
 - [ ] Sunset window (suggest 6 months) for stragglers to open the app and migrate
 - [ ] Update privacy policy and store privacy labels ("Data not collected" is a real marketing
       line for parents of minors)
-- [ ] Shut down: Edge Functions, webhook, project. Keep a final encrypted export offline
+- [ ] Shut down: Edge Functions, webhook, project. Delete everything; keep no final export (Quin,
+      2026-12-20: the data covers minors, and the 2.2 privacy policy promises deletion)
 
 ### Sequencing with the events/video track
 The designed-but-unbuilt work in `docs/video-and-events-plan.md` (Gate 2 surfaces onward) writes to
