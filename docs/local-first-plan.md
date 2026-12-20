@@ -48,12 +48,12 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF16 | Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat. **Done 2026-12-20:** `courtside_lifetime` on both stores (App Store: Ready to Submit, review screenshot added; Play: purchase option `lifetime`, Buy, Active); in RevenueCat attached to `premium_users` and a Lifetime package added to the `default` offering. A sandbox purchase on the iPhone completed and turned the app Premium; it also found the Menu not refreshing (fixed in #55) | You | LF12 | §6b |
 | [x] LF17 | Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew). **Done 2026-12-20:** PRs #50 to #54 merged, each checked on the iPhone. Still open: app lock with a fingerprint on an Android phone; buying the lifetime unlock (needs LF16, checked in LF18); the cancel banner clearing after a real cancel (LF18) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
 | [x] LF18 | Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy. **Done 2026-12-20** on the iPhone (TEST project, fresh sandbox Apple account): a store-app subscriber was moved over automatically by the local-first update, saw set-for-life and the cancel banner; cancelling in Settings cleared the banner before the sandbox period ended (needed a fix, PR #56: RevenueCat's cached answer); a new parent bought lifetime and the Menu flipped to Premium with no restart. Notes: a lifetime unlock follows the Apple account, so it moved onto another app account at sign-in (use a fresh sandbox Apple account per test); one sandbox purchase showed success but Apple kept no record, a retry worked, recheck in LF20. A test subscriber is non-Premium after expiry until LF19 grants lifetime | Both | LF16, LF17 | §6 L3 |
-| [ ] LF19 | **→ (You)** Grant lifetime to every past subscriber in RevenueCat (about 9) | You | LF18 | §6b |
+| [x] LF19 | Grant lifetime to every past subscriber in RevenueCat (about 9). **Done 2026-12-20:** promotional `premium_users`, Lifetime, granted in production to all 9 paying customers from the live `subscriptions` table (6 current iPhone monthly, 3 lapsed: 2 iPhone, 1 Android), each checked as having paid. The account-less Android subscriber from July (`$RCAnonymousID:3b111541…`) is the same RevenueCat customer as the Android row, so covered | You | LF18 | §6b |
 
 **Track F: release and sunset**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF20 | Privacy policy, store privacy labels, store copy | Both | LF18 | §6 L5 |
+| [ ] LF20 | **→ (Both)** Privacy policy, store privacy labels, store copy | Both | LF18 | §6 L5 |
 | [ ] LF21 | Submit, staged rollout, cancel Android subscriptions, remove subscriptions from sale at 100% | You | LF19, LF20 | §6b |
 | [ ] LF22 | Supabase read-only | Claude (with your approval for prod) | LF21 at 100% | §6 L5 |
 | [ ] LF23 | Shut Supabase down after the 6-month window | Both | LF22 + 6 months | §6 L5 |
@@ -333,8 +333,8 @@ does.
 - [x] One non-consumable product (`courtside_lifetime`) in App Store Connect and Play Console,
       attached to the existing `premium_users` entitlement in RevenueCat (the plan said `premium`;
       the app reads `premium_users`). Done in LF16, 2026-12-20
-- [ ] Every current and past subscriber granted a lifetime promotional entitlement in RevenueCat
-      (about 9 customers: dashboard by hand, no script needed)
+- [x] Every current and past subscriber granted a lifetime promotional entitlement in RevenueCat
+      (9 customers, dashboard by hand; LF19, 2026-12-20)
 - [x] Figma: one-option paywall; one-time "You're set for life" message for past subscribers
       (LF11, approved 2026-12-17)
 - [x] iOS: a Today banner reminds past subscribers to cancel, with the renewal date, until the
