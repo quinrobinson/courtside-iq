@@ -19,6 +19,7 @@ import '/backend/ondevice_ai/bakeoff_runner.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/local_photo_ref.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
+import '/features/app_lock/app_lock_gate.dart';
 import '/features/auth/password_recovery_listener.dart';
 import '/features/auth/signup_confirmation_listener.dart';
 import '/features/games/games_revision.dart';
@@ -227,6 +228,11 @@ class _MyAppState extends State<MyApp> {
         ),
       ),
       routerConfig: _router,
+      // LF17 PR 5: App lock covers every route, sheet and dialog from here.
+      // Local-first builds only; the store app has accounts instead.
+      builder: kLocalFirstBuild
+          ? (context, child) => AppLockGate(child: child ?? const SizedBox())
+          : null,
       ),
     );
   }

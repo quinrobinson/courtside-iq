@@ -63,6 +63,8 @@
 		<true/>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Courtside IQ uses Face ID to keep your players and games private.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>In order to take a picture or video, this app requires permission to access the camera.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

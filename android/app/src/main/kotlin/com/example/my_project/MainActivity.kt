@@ -1,9 +1,11 @@
 package com.mycompany.courtsideiq
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity: FlutterActivity() {
+// FlutterFragmentActivity, not FlutterActivity: local_auth's fingerprint
+// prompt (BiometricPrompt) needs a FragmentActivity to attach to (LF17 PR 5).
+class MainActivity: FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Debug builds only: the real bridge lives in src/debug. Profile and
