@@ -45,9 +45,9 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track E: migration, sign-in removal, pricing**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF16 | **→ (You)** Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat | You | LF12 | §6b |
+| [x] LF16 | Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat. **Done 2026-12-20:** `courtside_lifetime` on both stores (App Store: Ready to Submit, review screenshot added; Play: purchase option `lifetime`, Buy, Active); in RevenueCat attached to `premium_users` and a Lifetime package added to the `default` offering. A sandbox purchase on the iPhone completed and turned the app Premium; it also found the Menu not refreshing (fixed in #55) | You | LF12 | §6b |
 | [x] LF17 | Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew). **Done 2026-12-20:** PRs #50 to #54 merged, each checked on the iPhone. Still open: app lock with a fingerprint on an Android phone; buying the lifetime unlock (needs LF16, checked in LF18); the cancel banner clearing after a real cancel (LF18) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
-| [ ] LF18 | **→ (Both)** Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy | Both | LF16, LF17 | §6 L3 |
+| [ ] LF18 | **→ (Both)** Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy. First clear the sandbox tester's purchase history in App Store Connect: it already owns the Lifetime unlock from the LF16 check | Both | LF16, LF17 | §6 L3 |
 | [ ] LF19 | Grant lifetime to every past subscriber in RevenueCat (about 9) | You | LF18 | §6b |
 
 **Track F: release and sunset**
@@ -330,8 +330,9 @@ Report anything that looks or behaves differently; LF10 is done when nothing
 does.
 
 ## 6b. L6. Pricing switch (ships in the same release as local-first)
-- [ ] One non-consumable product (`courtside_lifetime`) in App Store Connect and Play Console,
-      attached to the existing `premium` entitlement in RevenueCat
+- [x] One non-consumable product (`courtside_lifetime`) in App Store Connect and Play Console,
+      attached to the existing `premium_users` entitlement in RevenueCat (the plan said `premium`;
+      the app reads `premium_users`). Done in LF16, 2026-12-20
 - [ ] Every current and past subscriber granted a lifetime promotional entitlement in RevenueCat
       (about 9 customers: dashboard by hand, no script needed)
 - [x] Figma: one-option paywall; one-time "You're set for life" message for past subscribers
