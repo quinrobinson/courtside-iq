@@ -15,9 +15,11 @@
 // Delete account, which cannot be undone.
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '/backend/local/backup_service.dart' as svc;
 import '/backend/local/local_first_flag.dart';
 import '/auth/supabase_auth/auth_util.dart';
 import '/courtside_iq/design/ci_theme.dart';
@@ -30,6 +32,7 @@ import '/courtside_iq/design/tokens/ci_metrics.dart';
 import '/courtside_iq/design/tokens/ci_type.dart';
 import '/features/home/entitlement_status.dart';
 import 'account_repository.dart';
+import 'backup_flows.dart';
 
 /// "Courtside IQ · v2.0.0 (Build 250)", READ FROM THE BUNDLE.
 ///
@@ -74,7 +77,14 @@ class MenuPage extends StatefulWidget {
     this.onOpenFeedback,
     this.onOpenSubscription,
     this.localFirst,
+    this.backupActions = const BackupActions(),
+    this.lastBackupReader = svc.lastBackupAt,
   });
+
+  /// The YOUR DATA rows' actions and the "last saved" date (LF17 PR 3).
+  /// Injectable so tests never touch a database or the share sheet.
+  final BackupActions backupActions;
+  final Future<DateTime?> Function() lastBackupReader;
 
   /// The local-first Menu (1390:6513, LF17 PR 2): no account, so no profile
   /// row, no Log out, and Subscription becomes the PREMIUM group. Terms and
@@ -108,13 +118,50 @@ class _MenuPageState extends State<MenuPage> {
   @override
   void initState() {
     super.initState();
+    // A backup saved from Today's reminder, or opened, must update the date
+    // here: the Menu tab stays alive, so initState alone reads it once.
+    svc.backupRevision.addListener(_onBackupChanged);
     _load();
   }
 
   bool get _localFirst => widget.localFirst ?? kLocalFirstBuild;
 
+  /// Null until read; "Never" before the first backup; then the date.
+  DateTime? _lastBackup;
+  bool _lastBackupRead = false;
+
+  String? get _lastBackupLabel => !_lastBackupRead
+      ? null
+      : _lastBackup == null
+      ? 'Never'
+      : DateFormat('MMM d').format(_lastBackup!.toLocal());
+
+  void _onBackupChanged() {
+    if (_localFirst) _loadLastBackup();
+  }
+
+  @override
+  void dispose() {
+    svc.backupRevision.removeListener(_onBackupChanged);
+    super.dispose();
+  }
+
+  Future<void> _loadLastBackup() async {
+    DateTime? at;
+    try {
+      at = await widget.lastBackupReader();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _lastBackup = at;
+        _lastBackupRead = true;
+      });
+    }
+  }
+
   Future<void> _load() async {
     // Local-first has no account to read a name or email from.
+    if (_localFirst) _loadLastBackup();
     if (!_localFirst) {
       final profile = await widget.repository.load();
       if (mounted) setState(() => _profile = profile);
@@ -170,6 +217,29 @@ class _MenuPageState extends State<MenuPage> {
       label: 'Premium',
       value: _planLabel,
       onTap: widget.onOpenSubscription,
+    ),
+    const CiHairline(),
+    const CiSettingsGroupLabel(label: 'Your data'),
+    CiSettingsRow(
+      label: 'Save a backup file',
+      value: _lastBackupLabel,
+      onTap: () async {
+        final saved = await runSaveBackup(
+          context,
+          actions: widget.backupActions,
+        );
+        if (saved) _loadLastBackup();
+      },
+    ),
+    const CiHairline(),
+    CiSettingsRow(
+      label: 'Open a backup file',
+      onTap: () => runOpenBackup(context, actions: widget.backupActions),
+    ),
+    const CiHairline(),
+    CiSettingsRow(
+      label: 'Delete all data',
+      onTap: () => runDeleteAllData(context, actions: widget.backupActions),
     ),
     const CiHairline(),
     const CiSettingsGroupLabel(label: 'Support'),
