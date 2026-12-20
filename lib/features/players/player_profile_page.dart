@@ -35,6 +35,7 @@ import '/features/home/entitlement_status.dart';
 import '/features/premium/paywall_launcher.dart';
 import '/features/home/widgets/today_promo_banner.dart';
 import '/features/players/players_revision.dart';
+import '/features/games/games_revision.dart';
 import '/features/player_insight/data/player_insight_service.dart';
 import '/features/player_insight/models/player_insight.dart';
 import '/features/home/widgets/game_feed_row.dart';
@@ -121,11 +122,16 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
     // The shell's shared bar announces a player change rather than calling
     // this screen's refresh directly - it cannot know what it is sitting on.
     playersRevision.addListener(_reloadPlayers);
+    // A game removed from Game Detail (or saved, or synced) changes this
+    // player's Games tab and averages, but this screen stays mounted under
+    // it and would go on listing the old set.
+    gamesRevision.addListener(_reloadGames);
   }
 
   @override
   void dispose() {
     playersRevision.removeListener(_reloadPlayers);
+    gamesRevision.removeListener(_reloadGames);
     super.dispose();
   }
 
@@ -202,15 +208,32 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
   }
 
   void _loadPlayerData() {
-    _gameRowsFuture = widget.repository.loadGameRows(_playerId);
-    _averagesFuture = _gameRowsFuture!.then(buildPlayerAverages);
-    _gamesFuture = widget.repository.loadGames(_playerId);
+    _loadGameData();
     _insightFuture = _service.fetch(_playerId);
     _service.readCached(_playerId).then((cached) {
       if (mounted && cached != null) setState(() => _cachedInsight = cached);
     }).catchError((_) {
       // A cache miss is not a failure; the live fetch still covers it.
     });
+  }
+
+  /// Everything on this screen that is read straight from the player's games.
+  void _loadGameData() {
+    _gameRowsFuture = widget.repository.loadGameRows(_playerId);
+    _averagesFuture = _gameRowsFuture!.then(buildPlayerAverages);
+    _gamesFuture = widget.repository.loadGames(_playerId);
+  }
+
+  /// Reloads the games and averages when the set of games changes.
+  ///
+  /// THE INSIGHT IS LEFT ALONE ON PURPOSE. A game save bumps the revision and
+  /// then warms the narrative; refetching here as well would race that warm
+  /// into a second paid generation, the exact bug the hoisted future exists
+  /// to prevent. A delete drops the in-memory narrative instead (see
+  /// GameDetailPage), so the next profile open asks the server afresh.
+  void _reloadGames() {
+    if (!mounted) return;
+    setState(_loadGameData);
   }
 
   void _selectPlayer(String playerId) {

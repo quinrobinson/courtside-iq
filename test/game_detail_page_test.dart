@@ -16,6 +16,7 @@ import 'package:courtside_i_q/features/games/game_detail_page.dart';
 import 'package:courtside_i_q/features/games/game_detail_repository.dart';
 import 'package:courtside_i_q/features/games/game_insight_card.dart';
 import 'package:courtside_i_q/features/games/game_timeline.dart';
+import 'package:courtside_i_q/features/games/games_revision.dart';
 
 class _FakeRepo implements GameDetailRepository {
   _FakeRepo(this.row);
@@ -258,6 +259,30 @@ void main() {
       await tester.tap(find.text('Remove game'));
       await tester.pumpAndSettle();
       expect(repo.removed, ['g1']);
+    });
+
+    testWidgets('announces the delete so other screens reload',
+        (tester) async {
+      // Games, Today and the profile stay mounted behind this screen and
+      // reload on gamesRevision. Without the bump the profile went on
+      // listing the deleted game.
+      await _pump(tester, _row());
+      final before = gamesRevision.value;
+      await tester.tap(find.text('Remove Game'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove game'));
+      await tester.pumpAndSettle();
+      expect(gamesRevision.value, before + 1);
+    });
+
+    testWidgets('keeping it announces nothing', (tester) async {
+      await _pump(tester, _row());
+      final before = gamesRevision.value;
+      await tester.tap(find.text('Remove Game'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep it'));
+      await tester.pumpAndSettle();
+      expect(gamesRevision.value, before);
     });
   });
 
