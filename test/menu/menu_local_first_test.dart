@@ -26,6 +26,7 @@ Future<_NoAccount> _pump(
   WidgetTester tester, {
   EntitlementStatus status = EntitlementStatus.never,
   Future<DateTime?> Function()? lastBackup,
+  Future<bool> Function()? restore,
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 3.0;
@@ -43,6 +44,7 @@ Future<_NoAccount> _pump(
         entitlementReader: () async => status,
         versionReader: () async => 'Courtside IQ · v2.2.0 (Build 310)',
         lastBackupReader: lastBackup ?? () async => null,
+        restorePurchases: restore ?? () async => false,
       ),
     ),
   );
@@ -108,5 +110,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Never'), findsNothing);
     expect(find.text('Dec 18'), findsOneWidget);
+  });
+
+  testWidgets('Restore purchases: found flips the row, none says so',
+      (tester) async {
+    await _pump(tester, restore: () async => true);
+    expect(find.text('Restore purchases'), findsOneWidget);
+    await tester.tap(find.text('Restore purchases'));
+    await tester.pumpAndSettle();
+    expect(find.text('Free'), findsNothing);
+
+    await _pump(tester, restore: () async => false);
+    await tester.tap(find.text('Restore purchases'));
+    await tester.pump();
+    expect(find.text('Nothing to restore on this account.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }

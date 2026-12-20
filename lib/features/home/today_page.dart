@@ -33,6 +33,10 @@ import '/courtside_iq/design/tokens/ci_metrics.dart';
 import '/courtside_iq/design/tokens/ci_type.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
+import '/backend/local/local_first_flag.dart';
+import '/features/premium/lifetime_status.dart';
+import '/features/premium/set_for_life_page.dart';
+import '/features/premium/subscription_management.dart';
 import '/features/menu/backup_flows.dart';
 import '/features/players/birth_date_gate.dart';
 import '/features/players/info_copy.dart';
@@ -58,6 +62,7 @@ class TodayPage extends StatefulWidget {
     this.repository = const TodayRepository(),
     this.entitlementReader = fetchEntitlementStatus,
     this.store = const LiveGameStore(),
+    this.lifetimeReader = readLifetimeFacts,
   });
 
   /// Injectable so the screen can be tested without Supabase.
@@ -69,6 +74,9 @@ class TodayPage extends StatefulWidget {
 
   /// Injectable so the screen can be tested without RevenueCat.
   final Future<EntitlementStatus> Function() entitlementReader;
+
+  /// The old-subscription facts (LF17 PR 4). Injectable for the same reason.
+  final Future<LifetimeFacts> Function() lifetimeReader;
 
   @override
   State<TodayPage> createState() => _TodayPageState();
@@ -107,16 +115,27 @@ class _TodayPageState extends State<TodayPage> {
     // Menu must clear the "Unlock Premium" banner here too, not only one made
     // from this screen's own banner.
     entitlementRevision.addListener(_loadEntitlement);
+    // Back from Apple's subscription page: re-read, so the cancel reminder
+    // goes away by itself once the store reports the plan cancelled.
+    if (kLocalFirstBuild) {
+      _lifecycle = AppLifecycleListener(onResume: _loadLifetime);
+    }
     // The v1 gate lives on home_widget, which this screen replaces, so
     // without this the birth-date prompt is dead on every 2.0 build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      maybePromptForBirthDate(context).then((_) {
+      maybePromptForBirthDate(context).then((_) async {
         // A birth date added from the prompt changes the age band, and the
         // header is built on it.
         if (mounted) _refresh();
-        // Then, on local-first phones, "Keep a backup" if it is due (LF17
-        // PR 3). After the birth-date prompt so two sheets never stack.
+        // Then, on local-first phones, one at a time so nothing stacks:
+        // "You're set for life" for a past subscriber (LF17 PR 4), then
+        // "Keep a backup" if it is due (PR 3).
+        if (kLocalFirstBuild) {
+          await _loadLifetime();
+          if (!mounted) return;
+          await maybeShowSetForLife(context, _lifetime);
+        }
         if (mounted) maybeShowBackupReminder(context);
       });
     });
@@ -127,7 +146,17 @@ class _TodayPageState extends State<TodayPage> {
     playersRevision.removeListener(_refresh);
     gamesRevision.removeListener(_refresh);
     entitlementRevision.removeListener(_loadEntitlement);
+    _lifecycle?.dispose();
     super.dispose();
+  }
+
+  /// Local-first: what RevenueCat says about an old subscription (LF17 PR 4).
+  LifetimeFacts _lifetime = LifetimeFacts.none;
+  AppLifecycleListener? _lifecycle;
+
+  Future<void> _loadLifetime() async {
+    final facts = await widget.lifetimeReader();
+    if (mounted) setState(() => _lifetime = facts);
   }
 
   Future<void> _loadEntitlement() async {
@@ -367,6 +396,19 @@ class _TodayPageState extends State<TodayPage> {
 
   /// The upgrade or lapse banner, or nothing for a premium parent.
   List<Widget> _promoSlivers() {
+    // A past subscriber with lifetime whose old plan still renews (iOS).
+    if (_entitlement == EntitlementStatus.premium &&
+        shouldShowCancelReminder(_lifetime, isIos: isIosPlatform)) {
+      return [
+        SliverToBoxAdapter(
+          child: TodayPromoBanner(
+            purpose: TodayPromoPurpose.cancelOld,
+            detail: cancelReminderLine(_lifetime.renewing!),
+            onTap: openStoreSubscriptions,
+          ),
+        ),
+      ];
+    }
     final purpose = switch (_entitlement) {
       EntitlementStatus.premium => null,
       EntitlementStatus.lapsed => TodayPromoPurpose.lapse,

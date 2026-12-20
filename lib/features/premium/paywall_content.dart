@@ -110,6 +110,14 @@ class PaywallCopy {
   /// weekly plan would promise a trial it does not include.
   static const ctaNoTrial = 'Subscribe';
 
+  // The one-option paywall, local-first builds (1390:6687).
+  static const lifetimeTitle = 'Lifetime';
+  static const lifetimeSub = 'Pay once, keep it for life';
+  static const lifetimePer = 'one time';
+  static const lifetimeCta = 'Unlock for life';
+  static const lifetimeLegal =
+      'One-time purchase. No subscription, nothing to cancel.';
+
   static const restore = 'Restore';
   static const terms = 'Terms';
   static const privacy = 'Privacy';

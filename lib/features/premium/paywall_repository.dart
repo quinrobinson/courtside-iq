@@ -44,10 +44,14 @@ class PaywallPlan {
 
 /// The two plans, either of which may be null if the store did not return it.
 class PaywallOffer {
-  const PaywallOffer({this.monthly, this.weekly});
+  const PaywallOffer({this.monthly, this.weekly, this.lifetime});
 
   final PaywallPlan? monthly;
   final PaywallPlan? weekly;
+
+  /// The one-time unlock (`courtside_lifetime`, LF16). Sold only by
+  /// local-first builds; the store build keeps the two subscriptions.
+  final PaywallPlan? lifetime;
 
   bool get hasAny => monthly != null || weekly != null;
 }
@@ -101,6 +105,7 @@ class PaywallRepository {
     return PaywallOffer(
       monthly: plan(current.monthly, hasTrial: true),
       weekly: plan(current.weekly, hasTrial: false),
+      lifetime: plan(current.lifetime, hasTrial: false),
     );
   }
 

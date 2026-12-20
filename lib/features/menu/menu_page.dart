@@ -30,7 +30,10 @@ import '/courtside_iq/design/components/ci_settings_row.dart';
 import '/courtside_iq/design/tokens/ci_colors.dart';
 import '/courtside_iq/design/tokens/ci_metrics.dart';
 import '/courtside_iq/design/tokens/ci_type.dart';
+import '/courtside_iq/design/components/ci_toast.dart';
 import '/features/home/entitlement_status.dart';
+import '/features/premium/entitlement_revision.dart';
+import '/features/premium/paywall_repository.dart';
 import 'account_repository.dart';
 import 'backup_flows.dart';
 
@@ -78,12 +81,21 @@ class MenuPage extends StatefulWidget {
     this.onOpenSubscription,
     this.localFirst,
     this.backupActions = const BackupActions(),
+    this.restorePurchases = _restoreFromStore,
     this.lastBackupReader = svc.lastBackupAt,
   });
 
   /// The YOUR DATA rows' actions and the "last saved" date (LF17 PR 3).
   /// Injectable so tests never touch a database or the share sheet.
   final BackupActions backupActions;
+
+  /// "Restore purchases" (1390:6513): true when the account is premium
+  /// afterwards. Injectable so tests never reach the store.
+  final Future<bool> Function() restorePurchases;
+
+  static Future<bool> _restoreFromStore() async =>
+      await const PaywallRepository().restore() ==
+      PurchaseOutcome.alreadyPremium;
   final Future<DateTime?> Function() lastBackupReader;
 
   /// The local-first Menu (1390:6513, LF17 PR 2): no account, so no profile
@@ -159,6 +171,26 @@ class _MenuPageState extends State<MenuPage> {
     }
   }
 
+  /// A restore that finds a purchase shows itself: the Premium row flips to
+  /// "Premium" and every screen re-reads. Finding nothing says so, in the
+  /// same words the paywall's Restore uses.
+  Future<void> _restore() async {
+    bool premium;
+    try {
+      premium = await widget.restorePurchases();
+    } catch (_) {
+      premium = false;
+    }
+    if (!mounted) return;
+    if (premium) {
+      setState(() => _entitlement = EntitlementStatus.premium);
+      entitlementRevision.value++;
+    } else {
+      showCiToast(context, 'Nothing to restore on this account.',
+          type: CiToastType.neutral);
+    }
+  }
+
   Future<void> _load() async {
     // Local-first has no account to read a name or email from.
     if (_localFirst) _loadLastBackup();
@@ -218,6 +250,8 @@ class _MenuPageState extends State<MenuPage> {
       value: _planLabel,
       onTap: widget.onOpenSubscription,
     ),
+    const CiHairline(),
+    CiSettingsRow(label: 'Restore purchases', onTap: _restore),
     const CiHairline(),
     const CiSettingsGroupLabel(label: 'Your data'),
     CiSettingsRow(
