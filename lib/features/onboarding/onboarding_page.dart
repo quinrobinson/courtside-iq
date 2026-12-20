@@ -22,6 +22,7 @@
 
 import 'package:flutter/material.dart';
 
+import '/backend/local/local_first_flag.dart';
 import '/courtside_iq/design/ci_theme.dart';
 import '/courtside_iq/design/components/ci_ambient_glow.dart';
 import '/courtside_iq/design/components/ci_button.dart';
@@ -86,15 +87,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
   /// Skip and Get Started land in the same place. Onboarding is not a gate:
   /// a parent who already knows what the app does should not have to page
   /// through three slides to reach sign-in.
+  ///
+  /// Local-first builds (LF17 PR 2) need no account, so Get Started goes to
+  /// Welcome, and "Sign in" goes to Bring over your games, the one sign-in
+  /// screen left, which copies an old account's games onto the phone.
   void _continue() {
     context.pushNamed(
-      UserAuthWidget.routeName,
+      kLocalFirstBuild ? WelcomeWidget.routeName : UserAuthWidget.routeName,
     );
   }
 
   void _signIn() {
     context.pushNamed(
-      UserAuthEmailWidget.routeName,
+      kLocalFirstBuild ? UserAuthWidget.routeName : UserAuthEmailWidget.routeName,
     );
   }
 

@@ -17,6 +17,8 @@ import '/features/nav/ci_nav_shell.dart';
 import '/features/players/players_list_page.dart';
 import '/features/players/player_profile_page.dart';
 import '/features/auth/auth_landing_page.dart';
+import '/features/onboarding/welcome_page.dart';
+import '/backend/local/phone_move.dart';
 import '/features/auth/email_auth_page.dart';
 import '/features/auth/forgot_password_page.dart';
 import '/features/auth/reset_password_page.dart';
@@ -108,11 +110,16 @@ class AppStateNotifier extends ChangeNotifier {
 /// table, so entry cannot be decided only in a route builder - a cold start
 /// would miss it. Every entry point calls this.
 Widget _entryScreen(AppStateNotifier appStateNotifier) {
-  if (appStateNotifier.loggedIn) {
+  if (canEnterApp(appStateNotifier)) {
     return _homeScreen();
   }
   return const OnboardingPage();
 }
+
+/// Whether the parent gets into the app: signed in, or (local-first builds,
+/// LF17 PR 2) this phone is already home, after a move or a fresh start. A
+/// local-first parent never needs an account again once that is true.
+bool canEnterApp(AppStateNotifier n) => n.loggedIn || phoneSettled;
 
 /// Home. The one-time landing gates (FirstRunGate for a brand-new parent,
 /// WhatsNewGate for an existing v1 user) live in the SHELL, not here: they
@@ -162,7 +169,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) {
     refreshListenable: appStateNotifier,
     navigatorKey: appNavigatorKey,
     redirect: (context, state) => shellEntryRedirect(
-      loggedIn: appStateNotifier.loggedIn,
+      loggedIn: canEnterApp(appStateNotifier),
       loading: appStateNotifier.loading,
       path: state.uri.path,
     ),
@@ -210,6 +217,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) {
         // Keeps the v1 route name and path so existing navigation calls
         // reach it unchanged.
         builder: (context, params) => const AuthLandingPage(),
+      ),
+      FFRoute(
+        name: WelcomeWidget.routeName,
+        path: WelcomeWidget.routePath,
+        // Local-first builds only reach it from onboarding (LF17 PR 2).
+        builder: (context, params) => const WelcomePage(),
       ),
       FFRoute(
         name: AllGamesWidget.routeName,
@@ -615,7 +628,7 @@ class FFRoute {
         return redirectLocation;
       }
 
-      if (requireAuth && !appStateNotifier.loggedIn) {
+      if (requireAuth && !canEnterApp(appStateNotifier)) {
         appStateNotifier.setRedirectLocationIfUnset(state.uri.toString());
         return '/onBoard';
       }

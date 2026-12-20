@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '/backend/local/local_first_flag.dart';
 import '/auth/supabase_auth/auth_util.dart';
 import '/courtside_iq/design/ci_theme.dart';
 import '/courtside_iq/design/components/ci_avatar.dart';
@@ -72,7 +73,15 @@ class MenuPage extends StatefulWidget {
     this.onOpenHelp,
     this.onOpenFeedback,
     this.onOpenSubscription,
+    this.localFirst,
   });
+
+  /// The local-first Menu (1390:6513, LF17 PR 2): no account, so no profile
+  /// row, no Log out, and Subscription becomes the PREMIUM group. Terms and
+  /// Privacy move under the version line. Null means decide by the build.
+  /// The YOUR DATA and PRIVACY groups arrive with backups (PR 3) and app lock
+  /// (PR 5); Restore purchases with the lifetime paywall (PR 4).
+  final bool? localFirst;
 
   final Future<EntitlementStatus> Function() entitlementReader;
   final Future<String> Function() versionReader;
@@ -102,9 +111,14 @@ class _MenuPageState extends State<MenuPage> {
     _load();
   }
 
+  bool get _localFirst => widget.localFirst ?? kLocalFirstBuild;
+
   Future<void> _load() async {
-    final profile = await widget.repository.load();
-    if (mounted) setState(() => _profile = profile);
+    // Local-first has no account to read a name or email from.
+    if (!_localFirst) {
+      final profile = await widget.repository.load();
+      if (mounted) setState(() => _profile = profile);
+    }
 
     final status = await widget.entitlementReader();
     if (mounted) setState(() => _entitlement = status);
@@ -122,11 +136,11 @@ class _MenuPageState extends State<MenuPage> {
   /// Blank rather than "Free" while loading: showing Free to a subscriber for
   /// half a second is the kind of thing that gets a support email.
   String? get _planLabel => switch (_entitlement) {
-        null => null,
-        EntitlementStatus.premium => 'Premium',
-        EntitlementStatus.lapsed => 'Expired',
-        EntitlementStatus.never => 'Free',
-      };
+    null => null,
+    EntitlementStatus.premium => 'Premium',
+    EntitlementStatus.lapsed => 'Expired',
+    EntitlementStatus.never => 'Free',
+  };
 
   Future<void> _signOut() async {
     final confirmed = await showCiConfirmDialog(
@@ -148,80 +162,157 @@ class _MenuPageState extends State<MenuPage> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  /// 1390:6513, in frame order.
+  List<Widget> _localFirstRows(CiColors c) => [
+    const _Header(),
+    const CiSettingsGroupLabel(label: 'Premium'),
+    CiSettingsRow(
+      label: 'Premium',
+      value: _planLabel,
+      onTap: widget.onOpenSubscription,
+    ),
+    const CiHairline(),
+    const CiSettingsGroupLabel(label: 'Support'),
+    CiSettingsRow(label: 'Help Center', onTap: widget.onOpenHelp),
+    const CiHairline(),
+    CiSettingsRow(label: 'Send Feedback', onTap: widget.onOpenFeedback),
+    const CiHairline(),
+    const SizedBox(height: 22),
+    if (_version.isNotEmpty) ...[
+      Text(
+        _version,
+        textAlign: TextAlign.center,
+        style: CiType.rowLabel.copyWith(color: c.textFaint),
+      ),
+      const SizedBox(height: 10),
+    ],
+    // Wrap, not Row: large text on a narrow phone puts the two links on two
+    // lines instead of off the edge.
+    Wrap(
+      alignment: WrapAlignment.center,
+      spacing: CiSpace.s5,
+      children: [
+        _FooterLink(label: 'Terms of Service', onTap: () => _open(kTermsUrl)),
+        _FooterLink(label: 'Privacy Policy', onTap: () => _open(kPrivacyUrl)),
+      ],
+    ),
+    const SizedBox(height: CiSpace.s8),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return CiSurface.light(
-      child: Builder(builder: (context) {
-        final c = CiColors.of(context);
-        return Scaffold(
-          backgroundColor: c.bg,
-          body: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              const _Header(),
-              _ProfileRow(profile: _profile, onTap: widget.onOpenProfile),
-              const CiHairline(),
-              const CiSettingsGroupLabel(label: 'Account'),
-              CiSettingsRow(
-                label: 'Subscription',
-                value: _planLabel,
-                onTap: widget.onOpenSubscription,
-              ),
-              const CiHairline(),
-              const CiSettingsGroupLabel(label: 'Support'),
-              CiSettingsRow(
-                label: 'Help Center',
-                onTap: widget.onOpenHelp,
-              ),
-              const CiHairline(),
-              CiSettingsRow(
-                label: 'Send Feedback',
-                onTap: widget.onOpenFeedback,
-              ),
-              const CiHairline(),
-              const CiSettingsGroupLabel(label: 'About'),
-              CiSettingsRow(
-                label: 'Terms of Service',
-                onTap: () => _open(kTermsUrl),
-              ),
-              const CiHairline(),
-              CiSettingsRow(
-                label: 'Privacy Policy',
-                onTap: () => _open(kPrivacyUrl),
-              ),
-              const CiHairline(),
-              const SizedBox(height: 22),
-              if (_version.isNotEmpty) ...[
-                Text(_version,
-                    textAlign: TextAlign.center,
-                    style: CiType.rowLabel.copyWith(color: c.textFaint)),
-                const SizedBox(height: 10),
-              ],
-              Semantics(
-                button: true,
-                label: 'Log out',
-                container: true,
-                excludeSemantics: true,
-                child: InkWell(
-                  onTap: _signOut,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: CiSpace.s3),
-                    child: Text('Log out',
-                        textAlign: TextAlign.center,
-                        style: CiType.rowTitle.copyWith(
-                            color: c.text, fontWeight: CiWeight.semiBold)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: CiSpace.s8),
-            ],
+      child: Builder(
+        builder: (context) {
+          final c = CiColors.of(context);
+          return Scaffold(
+            backgroundColor: c.bg,
+            body: ListView(
+              padding: EdgeInsets.zero,
+              children: _localFirst
+                  ? _localFirstRows(c)
+                  : [
+                      const _Header(),
+                      _ProfileRow(
+                        profile: _profile,
+                        onTap: widget.onOpenProfile,
+                      ),
+                      const CiHairline(),
+                      const CiSettingsGroupLabel(label: 'Account'),
+                      CiSettingsRow(
+                        label: 'Subscription',
+                        value: _planLabel,
+                        onTap: widget.onOpenSubscription,
+                      ),
+                      const CiHairline(),
+                      const CiSettingsGroupLabel(label: 'Support'),
+                      CiSettingsRow(
+                        label: 'Help Center',
+                        onTap: widget.onOpenHelp,
+                      ),
+                      const CiHairline(),
+                      CiSettingsRow(
+                        label: 'Send Feedback',
+                        onTap: widget.onOpenFeedback,
+                      ),
+                      const CiHairline(),
+                      const CiSettingsGroupLabel(label: 'About'),
+                      CiSettingsRow(
+                        label: 'Terms of Service',
+                        onTap: () => _open(kTermsUrl),
+                      ),
+                      const CiHairline(),
+                      CiSettingsRow(
+                        label: 'Privacy Policy',
+                        onTap: () => _open(kPrivacyUrl),
+                      ),
+                      const CiHairline(),
+                      const SizedBox(height: 22),
+                      if (_version.isNotEmpty) ...[
+                        Text(
+                          _version,
+                          textAlign: TextAlign.center,
+                          style: CiType.rowLabel.copyWith(color: c.textFaint),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      Semantics(
+                        button: true,
+                        label: 'Log out',
+                        container: true,
+                        excludeSemantics: true,
+                        child: InkWell(
+                          onTap: _signOut,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: CiSpace.s3,
+                            ),
+                            child: Text(
+                              'Log out',
+                              textAlign: TextAlign.center,
+                              style: CiType.rowTitle.copyWith(
+                                color: c.text,
+                                fontWeight: CiWeight.semiBold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: CiSpace.s8),
+                    ],
+            ),
+            // Menu is a TAB, and it was the only one of the four with no nav
+            // bar. Reaching it left a parent with no way to any other tab, so
+            // it read as the bar "disappearing" - it was never there. The other
+            // three set this; Menu was missed.
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A small faint link under the version line (local-first Menu only).
+class _FooterLink extends StatelessWidget {
+  const _FooterLink({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CiColors.of(context);
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: CiSpace.s2),
+          child: Text(
+            label,
+            style: CiType.rowLabel.copyWith(color: c.textFaint),
           ),
-          // Menu is a TAB, and it was the only one of the four with no nav
-          // bar. Reaching it left a parent with no way to any other tab, so
-          // it read as the bar "disappearing" - it was never there. The other
-          // three set this; Menu was missed.
-        );
-      }),
+        ),
+      ),
     );
   }
 }
@@ -233,27 +324,37 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return CiSurface.ink(
       statusBar: true,
-      child: Builder(builder: (context) {
-        final c = CiColors.of(context);
-        return SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                CiSpace.screen, CiSpace.s5, CiSpace.screen, CiSpace.s6),
-            child: SizedBox(
-              // Shared with the Players and Games headers, which sat 9pt
-              // apart until this landed.
-              height: kCiListHeaderContentHeight,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Menu',
+      child: Builder(
+        builder: (context) {
+          final c = CiColors.of(context);
+          return SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                CiSpace.screen,
+                CiSpace.s5,
+                CiSpace.screen,
+                CiSpace.s6,
+              ),
+              child: SizedBox(
+                // Shared with the Players and Games headers, which sat 9pt
+                // apart until this landed.
+                height: kCiListHeaderContentHeight,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Menu',
                     style: CiType.h2.copyWith(
-                        color: c.text, fontWeight: CiWeight.extraBold)),
+                      color: c.text,
+                      fontWeight: CiWeight.extraBold,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }
@@ -280,7 +381,11 @@ class _ProfileRow extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              CiSpace.screen, CiSpace.s5, CiSpace.screen, CiSpace.s5),
+            CiSpace.screen,
+            CiSpace.s5,
+            CiSpace.screen,
+            CiSpace.s5,
+          ),
           child: Row(
             children: [
               CiAvatar(
@@ -300,16 +405,20 @@ class _ProfileRow extends StatelessWidget {
                     Text(
                       name.isEmpty ? 'Your account' : name,
                       style: CiType.h4.copyWith(
-                          color: c.text, fontWeight: CiWeight.bold),
+                        color: c.text,
+                        fontWeight: CiWeight.bold,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (email.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(email,
-                          style: CiType.bodySm.copyWith(color: c.textMuted),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        email,
+                        style: CiType.bodySm.copyWith(color: c.textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ],
                 ),

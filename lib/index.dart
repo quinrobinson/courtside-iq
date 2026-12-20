@@ -41,6 +41,13 @@ abstract final class OnBoardWidget {
   static const String routePath = '/onBoard';
 }
 
+/// Local-first only (LF17 PR 2): where onboarding lands when a parent needs
+/// no account.
+abstract final class WelcomeWidget {
+  static const String routeName = 'Welcome';
+  static const String routePath = '/welcome';
+}
+
 abstract final class UserAuthWidget {
   static const String routeName = 'UserAuth';
   static const String routePath = '/userAuth';
