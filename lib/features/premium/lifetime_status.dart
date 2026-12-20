@@ -148,6 +148,14 @@ final LifetimeFacts? kDebugForceLifetimeFacts = null;
 Future<LifetimeFacts> readLifetimeFacts() async {
   if (kDebugForceLifetimeFacts != null) return kDebugForceLifetimeFacts!;
   try {
+    // ASK FOR A FRESH ANSWER. RevenueCat's SDK keeps its last customer for
+    // up to five minutes, and logIn with the id it already has returns that
+    // copy. Found in LF18 on the iPhone: after a sandbox cancel, RevenueCat
+    // had recorded "won't renew" (our test webhook logged it), but coming
+    // back to the app re-read the cached "will renew" and the Today banner
+    // stayed. This read runs only at launch and on coming back to the app,
+    // so the extra network call is rare.
+    await Purchases.invalidateCustomerInfoCache();
     final uid = purchasesUserId;
     final info = uid.isEmpty
         ? await Purchases.getCustomerInfo()
