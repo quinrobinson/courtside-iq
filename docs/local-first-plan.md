@@ -46,8 +46,8 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
 | [ ] LF16 | **→ (You)** Create the $24.99 lifetime product in App Store Connect, Play Console, RevenueCat | You | LF12 | §6b |
-| [ ] LF17 | **→ (Claude)** Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
-| [ ] LF18 | Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy | Both | LF16, LF17 | §6 L3 |
+| [x] LF17 | Build migration, remove sign-in, build new paywall and subscriber message, plus the two screens added in LF12: app lock (Face ID, off by default; needs a biometrics package, ask first) and the Today cancel reminder (shown until RevenueCat says the old plan won't renew). **Done 2026-12-20:** PRs #50 to #54 merged, each checked on the iPhone. Still open: app lock with a fingerprint on an Android phone; buying the lifetime unlock (needs LF16, checked in LF18); the cancel banner clearing after a real cancel (LF18) | Claude | LF10, LF12, LF15 | §6 L3, L4, §6b |
+| [ ] LF18 | **→ (Both)** Sandbox test: data copies down intact, a past subscriber stays premium, a new parent can buy | Both | LF16, LF17 | §6 L3 |
 | [ ] LF19 | Grant lifetime to every past subscriber in RevenueCat (about 9) | You | LF18 | §6b |
 
 **Track F: release and sunset**
@@ -230,22 +230,25 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
 - [x] Reply check + one retry + template on failure (`ondevice_reply_check.dart`, from LF5) on both insights
 
 ### L3. Migration for existing users (the risky part)
-- [ ] On first launch of the new version, a signed-in parent's data is downloaded once from
+- [x] On first launch of the new version, a signed-in parent's data is downloaded once from
       Supabase into the local DB, including cached insights (so nothing regenerates or changes)
-- [ ] Verified by row counts before the flag flips; on failure, stay on Supabase and retry next
-      launch. Never delete the cloud copy as part of migration
-- [ ] Existing RevenueCat app user ID (the old Supabase uid) stored locally and reused, so
-      subscribers stay premium
+      (LF17 PR 1, iPhone-checked 2026-12-18: 2 players, 34 games)
+- [x] Verified by row counts before the flag flips; on failure, stay on Supabase and retry next
+      launch. Never delete the cloud copy as part of migration (LF17 PR 1)
+- [x] Existing RevenueCat app user ID (the old Supabase uid) stored locally and reused, so
+      subscribers stay premium (LF17 PR 2; a real subscriber is confirmed in LF18)
 - [ ] Parents who haven't opened the app in months: their data stays on Supabase through the
       sunset window
 
 ### L4. Remove sign-in (UX change: Figma first)
 - [x] Figma: new first-run without auth, export/import in menu, backup reminder, "Restore
       purchases" placement (LF11, approved 2026-12-17)
-- [ ] App lock: "Lock with Face ID" switch in the menu (off by default) and a lock screen with a
+- [x] App lock: "Lock with Face ID" switch in the menu (off by default) and a lock screen with a
       passcode fallback. Added at review: the phone's own lock already protects the data, so
-      this is for parents who want a second lock. Needs a Toggle component in the design system
-- [ ] Build after approval
+      this is for parents who want a second lock. Toggle component added to the design system
+      (Figma 1430:2491); Android "Lock with fingerprint" screen approved 2026-12-19
+- [x] Build after approval (LF17 PRs #51 to #54, merged 2026-12-20; app lock not yet tried with
+      a fingerprint on an Android phone)
 
 ### L5. Sunset Supabase
 - [ ] Supabase goes read-only (insert policies dropped) once L3 has shipped to 100%
@@ -334,10 +337,12 @@ does.
 - [x] Figma: one-option paywall; one-time "You're set for life" message for past subscribers
       (LF11, approved 2026-12-17)
 - [ ] iOS: a Today banner reminds past subscribers to cancel, with the renewal date, until the
-      store reports the old plan won't renew (RevenueCat), then it goes away by itself
+      store reports the old plan won't renew (RevenueCat), then it goes away by itself. Built and
+      shown on the iPhone in LF17 PR 4; going away after a real cancel is checked in LF18
 - [ ] Android: cancel active subscriptions server-side via Play Console so no one is charged again
-- [ ] iOS: Apple gives developers no way to cancel a subscription. The message must ask the parent
-      to cancel in Settings, with a button that opens the store's subscription page
+- [x] iOS: Apple gives developers no way to cancel a subscription. The message must ask the parent
+      to cancel in Settings, with a button that opens the store's subscription page (LF17 PR 4,
+      iPhone-checked 2026-12-18)
 - [ ] Subscription products removed from sale once the release is at 100%
 
 Draft copy for past subscribers (to be finalized in Figma; no em dashes):
