@@ -32,7 +32,10 @@ import '/courtside_iq/design/tokens/ci_metrics.dart';
 import '/courtside_iq/design/tokens/ci_type.dart';
 import '/courtside_iq/design/components/ci_toast.dart';
 import '/features/home/entitlement_status.dart';
+import '/courtside_iq/app_lock/app_lock_policy.dart';
+import '/features/app_lock/app_lock_gate.dart' show AppLockActions;
 import '/features/premium/entitlement_revision.dart';
+import '/features/premium/lifetime_status.dart' show isIosPlatform;
 import '/features/premium/paywall_repository.dart';
 import 'account_repository.dart';
 import 'backup_flows.dart';
@@ -83,7 +86,16 @@ class MenuPage extends StatefulWidget {
     this.backupActions = const BackupActions(),
     this.restorePurchases = _restoreFromStore,
     this.lastBackupReader = svc.lastBackupAt,
+    this.appLock = const AppLockActions(),
+    this.isIos,
   });
+
+  /// The PRIVACY row's setting and the Face ID check (LF17 PR 5).
+  /// Injectable so tests never reach SharedPreferences or the Face ID sheet.
+  final AppLockActions appLock;
+
+  /// Face ID or fingerprint wording. Null means decide by the platform.
+  final bool? isIos;
 
   /// The YOUR DATA rows' actions and the "last saved" date (LF17 PR 3).
   /// Injectable so tests never touch a database or the share sheet.
@@ -134,9 +146,40 @@ class _MenuPageState extends State<MenuPage> {
     // here: the Menu tab stays alive, so initState alone reads it once.
     svc.backupRevision.addListener(_onBackupChanged);
     _load();
+    if (_localFirst) _loadLock();
   }
 
   bool get _localFirst => widget.localFirst ?? kLocalFirstBuild;
+
+  bool get _ios => widget.isIos ?? isIosPlatform;
+
+  bool _lockOn = false;
+
+  /// True while turning the lock on waits for Face ID, so a second tap cannot
+  /// open a second prompt.
+  bool _lockBusy = false;
+
+  Future<void> _loadLock() async {
+    final on = await widget.appLock.isOn();
+    if (mounted) setState(() => _lockOn = on);
+  }
+
+  /// Turning the lock ON asks for Face ID or a fingerprint once, so a parent
+  /// never locks themselves out with a phone that cannot unlock. Turning it
+  /// off needs nothing more: whoever is here is already in.
+  Future<void> _setLock(bool on) async {
+    setState(() => _lockBusy = true);
+    try {
+      if (on) {
+        if (!await widget.appLock.canLock()) return;
+        if (!await widget.appLock.unlock()) return;
+      }
+      await widget.appLock.setOn(on);
+      if (mounted) setState(() => _lockOn = on);
+    } finally {
+      if (mounted) setState(() => _lockBusy = false);
+    }
+  }
 
   /// Null until read; "Never" before the first backup; then the date.
   DateTime? _lastBackup;
@@ -274,6 +317,13 @@ class _MenuPageState extends State<MenuPage> {
     CiSettingsRow(
       label: 'Delete all data',
       onTap: () => runDeleteAllData(context, actions: widget.backupActions),
+    ),
+    const CiHairline(),
+    const CiSettingsGroupLabel(label: 'Privacy'),
+    CiSettingsToggleRow(
+      label: AppLockCopy.row(ios: _ios),
+      value: _lockOn,
+      onChanged: _lockBusy ? null : _setLock,
     ),
     const CiHairline(),
     const CiSettingsGroupLabel(label: 'Support'),

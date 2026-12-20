@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import '../tokens/ci_colors.dart';
 import '../tokens/ci_metrics.dart';
 import '../tokens/ci_type.dart';
+import 'ci_toggle.dart';
 
 /// One tappable settings row.
 class CiSettingsRow extends StatelessWidget {
@@ -82,6 +83,56 @@ class CiSettingsRow extends StatelessWidget {
                   const SizedBox(width: CiSpace.s2),
                   Icon(Icons.chevron_right, size: 18, color: c.textMuted),
                 ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A settings row whose value is an on/off switch (LF17 PR 5, 1390:6513
+/// PRIVACY). The whole row toggles, not just the switch: a 51-wide target at
+/// the edge of a 52-tall row is easy to miss.
+class CiSettingsToggleRow extends StatelessWidget {
+  const CiSettingsToggleRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+
+  /// Null while a change is in flight: the row shows the switch but ignores
+  /// taps, so a second tap cannot start a second Face ID prompt.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CiColors.of(context);
+    return Semantics(
+      label: label,
+      toggled: value,
+      enabled: onChanged != null,
+      container: true,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: SizedBox(
+          height: kCiSettingsRowHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: CiSpace.screen),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(label,
+                      style: CiType.rowTitle.copyWith(
+                          color: c.text, fontWeight: CiWeight.semiBold)),
+                ),
+                CiToggle(value: value),
               ],
             ),
           ),

@@ -6,9 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:courtside_i_q/backend/local/backup_service.dart' show backupRevision;
 import 'package:courtside_i_q/courtside_iq/design/ci_theme.dart';
+import 'package:courtside_i_q/features/app_lock/app_lock_gate.dart';
 import 'package:courtside_i_q/features/home/entitlement_status.dart';
 import 'package:courtside_i_q/features/menu/account_repository.dart';
 import 'package:courtside_i_q/features/menu/menu_page.dart';
+
+Future<bool> _no() async => false;
+Future<bool> _yes() async => true;
+Future<void> _ignore(bool _) async {}
+
+class _LockOff extends AppLockActions {
+  const _LockOff()
+      : super(isOn: _no, setOn: _ignore, canLock: _yes, unlock: _yes);
+}
 
 class _NoAccount implements AccountRepository {
   int loads = 0;
@@ -27,6 +37,8 @@ Future<_NoAccount> _pump(
   EntitlementStatus status = EntitlementStatus.never,
   Future<DateTime?> Function()? lastBackup,
   Future<bool> Function()? restore,
+  AppLockActions appLock = const _LockOff(),
+  bool isIos = true,
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 3.0;
@@ -45,6 +57,8 @@ Future<_NoAccount> _pump(
         versionReader: () async => 'Courtside IQ · v2.2.0 (Build 310)',
         lastBackupReader: lastBackup ?? () async => null,
         restorePurchases: restore ?? () async => false,
+        appLock: appLock,
+        isIos: isIos,
       ),
     ),
   );
@@ -125,5 +139,81 @@ void main() {
     await tester.pump();
     expect(find.text('Nothing to restore on this account.'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  group('PRIVACY: App lock (LF17 PR 5)', () {
+    testWidgets('shows the row, off by default', (tester) async {
+      await _pump(tester);
+      expect(find.text('PRIVACY'), findsOneWidget);
+      expect(find.text('Lock with Face ID'), findsOneWidget);
+    });
+
+    testWidgets('Android says fingerprint', (tester) async {
+      await _pump(tester, isIos: false);
+      expect(find.text('Lock with fingerprint'), findsOneWidget);
+    });
+
+    testWidgets('turning on asks once, then saves', (tester) async {
+      var on = false;
+      var prompts = 0;
+      await _pump(
+        tester,
+        appLock: AppLockActions(
+          isOn: () async => on,
+          setOn: (v) async => on = v,
+          canLock: () async => true,
+          unlock: () async {
+            prompts++;
+            return true;
+          },
+        ),
+      );
+      await tester.tap(find.text('Lock with Face ID'));
+      await tester.pumpAndSettle();
+      expect(prompts, 1);
+      expect(on, isTrue);
+
+      await tester.tap(find.text('Lock with Face ID'));
+      await tester.pumpAndSettle();
+      expect(prompts, 1, reason: 'turning off needs no check');
+      expect(on, isFalse);
+    });
+
+    testWidgets('a failed check leaves it off', (tester) async {
+      var on = false;
+      await _pump(
+        tester,
+        appLock: AppLockActions(
+          isOn: () async => on,
+          setOn: (v) async => on = v,
+          canLock: () async => true,
+          unlock: () async => false,
+        ),
+      );
+      await tester.tap(find.text('Lock with Face ID'));
+      await tester.pumpAndSettle();
+      expect(on, isFalse);
+    });
+
+    testWidgets('a phone with no passcode cannot turn it on', (tester) async {
+      var on = false;
+      var prompts = 0;
+      await _pump(
+        tester,
+        appLock: AppLockActions(
+          isOn: () async => on,
+          setOn: (v) async => on = v,
+          canLock: () async => false,
+          unlock: () async {
+            prompts++;
+            return true;
+          },
+        ),
+      );
+      await tester.tap(find.text('Lock with Face ID'));
+      await tester.pumpAndSettle();
+      expect(on, isFalse);
+      expect(prompts, 0);
+    });
   });
 }
