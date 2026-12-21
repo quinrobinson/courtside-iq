@@ -56,7 +56,7 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 | [x] LF20 | Privacy policy, store privacy labels, store copy. **Done 2026-12-21**, all approved, nothing live yet: on branch `lf20-legal` the new privacy policy and terms (`site/policy.html`, `site/terms.html`), the website's lifetime pricing and support answers (`site/index.html`, `site/support.html`), the store privacy answers (`docs/lf20-store-privacy-labels.md`) and store copy (`docs/lf20-store-copy-2-2.md`); a seventh, privacy screenshot for both stores (Figma Store Screens N7 and P7, exported to `store-assets/2-2/`), the six existing screenshots ship unchanged. Contact stays support@courtsideiq.app (Google Workspace). Going live is part of LF21 | Both | LF18 | §6 L5 |
 | [ ] LF21 | **→ (You)** Put the site live (merge `lf20-legal`, then `wrangler pages deploy site --project-name courtsideiq-site --branch main`), enter the privacy answers and store copy, upload the screenshots. Submit, staged rollout, cancel Android subscriptions, remove subscriptions from sale at 100% | You | LF19, LF20 | §6b |
 | [ ] LF22 | Supabase read-only | Claude (with your approval for prod) | LF21 at 100% | §6 L5 |
-| [ ] LF23 | Shut Supabase down after the 6-month window | Both | LF22 + 6 months | §6 L5 |
+| [ ] LF23 | Shut Supabase down after the 6-month window. First, Claude lists every account that never moved its games and Quin emails those parents from support@courtsideiq.app offering a copy (2.2 needs iOS 16.4, so parents on an iPhone 6s, 7 or first SE stay on 2.1 and can't move; decided 2026-12-21) | Both | LF22 + 6 months | §6 L5 |
 
 ## 1. The goal, in one paragraph
 
