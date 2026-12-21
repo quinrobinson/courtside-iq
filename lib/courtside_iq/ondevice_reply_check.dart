@@ -101,6 +101,16 @@ final _gameStillGoing = RegExp(
   caseSensitive: false,
 );
 
+/// Filler that points back at the game instead of saying something new.
+/// Once reads fine; Gemma 4 E2B on the iPhone (2026-12-21) padded a 15-point
+/// note with "This shows... This game demonstrates... this game shows", so
+/// two or more in one note are refused.
+final _selfReference = RegExp(
+  r'\bthis (game )?(shows|showed|demonstrates|demonstrated|highlights|'
+  r'reflects|proves|means)\b|\bthis game\b',
+  caseSensitive: false,
+);
+
 /// Words belonging to each area, for the stay-on-the-highlight check. Points
 /// and scoring are always allowed: every note may say what was scored.
 /// "pass" is not here: a defense note may fairly look ahead to outlet passes.
@@ -281,6 +291,13 @@ List<String> checkGameReply(GameInsightResult r, GameInsightInput g) {
         );
       }
     }
+  }
+
+  if (_selfReference.allMatches(r.text).length >= 2) {
+    problems.add(
+      'Repeated "this game" or "this shows". Say each thing once, then say '
+      'something new.',
+    );
   }
 
   final sentences = RegExp(r'[.!?](\s|$)').allMatches(r.text.trim()).length;

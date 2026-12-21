@@ -43,6 +43,7 @@ class OnDeviceInsightEngine {
     required this.isAvailable,
     required this.generate,
     this.model = kAppleFoundationModel,
+    this.modelNow,
     this.timeout = kOnDeviceReplyTimeout,
   });
 
@@ -51,6 +52,12 @@ class OnDeviceInsightEngine {
   final Future<bool> Function() isAvailable;
   final OnDeviceGenerate generate;
   final String model;
+
+  /// Which model is writing right now, when the app can pick between more
+  /// than one (the built-in model or the downloaded one). Read after
+  /// [isAvailable] and stored with the insight. Null means always [model].
+  final String Function()? modelNow;
+  String get _model => modelNow?.call() ?? model;
   final Duration timeout;
 
   /// The `game_insights` JSON for one game, as generate-game-insight stores
@@ -99,7 +106,7 @@ class OnDeviceInsightEngine {
         'below_threshold': false,
       };
     }
-    return {...base, 'model': model, ...r.toJson(), 'below_threshold': false};
+    return {...base, 'model': _model, ...r.toJson(), 'below_threshold': false};
   }
 
   /// The `insight_json` for the player story, as generate-player-insight
@@ -124,7 +131,7 @@ class OnDeviceInsightEngine {
     final fromTemplate = r == null;
     return {
       'version': 2,
-      'model': fromTemplate ? kTemplateModel : model,
+      'model': fromTemplate ? kTemplateModel : _model,
       ...(r ?? playerTemplateStory(p, seed: seed)).toJson(),
       'prompt_version': fromTemplate
           ? kTemplatePromptVersion

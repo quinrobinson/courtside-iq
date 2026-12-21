@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
@@ -16,6 +17,7 @@ import '/backend/local/dev_copy_down.dart';
 import '/backend/local/local_first_flag.dart';
 import '/backend/local/phone_move.dart';
 import '/backend/ondevice_ai/bakeoff_runner.dart';
+import '/backend/ondevice_ai/fuller_insights_service.dart';
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/local_photo_ref.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
@@ -71,6 +73,9 @@ void main() async {
     // app reads the phone or stays on the server until the move finishes. Must
     // run before the sync queue below flushes anything.
     await loadPhoneMoveState();
+    // Fuller insights: pick up a model download the app closing cut short.
+    // Not awaited: it must never hold up launch.
+    unawaited(FullerInsightsService.instance.init());
   }
 
   final appState = FFAppState(); // Initialize FFAppState

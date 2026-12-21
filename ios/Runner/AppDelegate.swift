@@ -50,6 +50,26 @@ final class OnDeviceAiChannel {
           return
         }
         OnDeviceAiChannel.generate(system: system, prompt: prompt, shape: shape, result: result)
+      case "memoryBytes":
+        // Fuller insights: is this phone big enough to be offered the download.
+        result(NSNumber(value: ProcessInfo.processInfo.physicalMemory))
+      case "excludeFromBackup":
+        // Fuller insights: the 3 GB model can be downloaded again, so it must
+        // stay out of iCloud and computer backups.
+        guard let args = call.arguments as? [String: Any],
+              let path = args["path"] as? String else {
+          result(FlutterError(code: "bad_args", message: "path is required", details: nil))
+          return
+        }
+        do {
+          var url = URL(fileURLWithPath: path, isDirectory: true)
+          var values = URLResourceValues()
+          values.isExcludedFromBackup = true
+          try url.setResourceValues(values)
+          result(true)
+        } catch {
+          result(FlutterError(code: "exclude_failed", message: error.localizedDescription, details: nil))
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
