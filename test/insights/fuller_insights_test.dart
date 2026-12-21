@@ -7,64 +7,7 @@ import 'package:courtside_i_q/backend/ondevice_ai/fuller_insights_service.dart';
 import 'package:courtside_i_q/courtside_iq/insights/fuller_insights.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const gb = 1024 * 1024 * 1024;
-
-class FakePhone implements FullerInsightsPlatform {
-  final store = <String, String>{};
-  final files = <String>{};
-  bool wifi = true;
-  int? memory = 8 * gb;
-  bool? isPremium = true;
-  int premiumReads = 0;
-  int downloads = 0;
-  int unloads = 0;
-
-  /// Completed by the test to end the download: a path, or an error.
-  Completer<String>? pending;
-  void Function(double)? progress;
-
-  @override
-  Future<String?> read(String key) async => store[key];
-  @override
-  Future<void> write(String key, String? value) async =>
-      value == null ? store.remove(key) : store[key] = value;
-  @override
-  Future<String> download(void Function(double fraction) onProgress) {
-    downloads++;
-    progress = onProgress;
-    return (pending = Completer<String>()).future;
-  }
-
-  @override
-  void cancelDownload() {
-    final p = pending;
-    if (p != null && !p.isCompleted) {
-      p.completeError(const FullerInsightsDownloadCancelled());
-    }
-  }
-
-  @override
-  Future<void> deleteModel() async => files.clear();
-  @override
-  Future<bool> fileExists(String path) async => files.contains(path);
-  @override
-  Future<bool> onWifi() async => wifi;
-  @override
-  Future<int?> memoryBytes() async => memory;
-  @override
-  Future<bool?> premium() async {
-    premiumReads++;
-    return isPremium;
-  }
-
-  @override
-  Future<void> unloadModel() async => unloads++;
-
-  void finish() {
-    files.add('/m/model.gguf');
-    pending!.complete('/m/model.gguf');
-  }
-}
+import 'fake_phone.dart';
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
@@ -350,6 +293,59 @@ void main() {
       expect(await s.offered(builtInAvailable: true), isFalse);
       phone.memory = (3.6 * gb).round();
       expect(await s.offered(builtInAvailable: false), isFalse);
+    });
+  });
+
+  group('Menu row (PR 2)', () {
+    const off = FullerInsightsState.off;
+    test('a Free parent with nothing downloaded sees Premium and the paywall',
+        () {
+      expect(
+          fullerInsightsRowValue(premium: false, state: off, progress: 0),
+          'Premium');
+      expect(fullerInsightsRowAction(premium: false, state: off),
+          FullerInsightsRowAction.paywall);
+    });
+    test('a Premium parent sees each state, with the percent floored', () {
+      String v(FullerInsightsState s, [double p = 0]) =>
+          fullerInsightsRowValue(premium: true, state: s, progress: p);
+      expect(v(off), 'Off');
+      expect(v(FullerInsightsState.downloading, 0.429), 'Downloading 42%');
+      expect(v(FullerInsightsState.paused), 'Paused');
+      expect(v(FullerInsightsState.on), 'On');
+    });
+    test('a lapsed parent can still see and remove what is on the phone', () {
+      expect(
+          fullerInsightsRowValue(
+              premium: false, state: FullerInsightsState.on, progress: 1),
+          'On');
+      expect(
+          fullerInsightsRowAction(
+              premium: false, state: FullerInsightsState.on),
+          FullerInsightsRowAction.remove);
+    });
+    test('taps: Off offers, Paused resumes, Downloading does nothing', () {
+      FullerInsightsRowAction a(FullerInsightsState s) =>
+          fullerInsightsRowAction(premium: true, state: s);
+      expect(a(off), FullerInsightsRowAction.offerDownload);
+      expect(a(FullerInsightsState.paused), FullerInsightsRowAction.resume);
+      expect(a(FullerInsightsState.downloading), FullerInsightsRowAction.none);
+    });
+  });
+
+  group('End-of-download notices (PR 2)', () {
+    test('only a finished or failed download speaks', () {
+      const d = FullerInsightsState.downloading;
+      expect(fullerInsightsNotice(from: d, to: FullerInsightsState.on),
+          FullerInsightsNotice.ready);
+      expect(fullerInsightsNotice(from: d, to: FullerInsightsState.paused),
+          FullerInsightsNotice.couldNotFinish);
+      expect(fullerInsightsNotice(from: d, to: FullerInsightsState.off),
+          isNull);
+      expect(
+          fullerInsightsNotice(
+              from: FullerInsightsState.off, to: FullerInsightsState.on),
+          isNull);
     });
   });
 }

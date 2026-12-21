@@ -21,11 +21,21 @@ const _ai = OnDeviceAi();
 // read by generate and by modelNow for that same insight.
 InsightWriter _writer = InsightWriter.template;
 
+/// Apple's model, ready on this phone right now.
+Future<bool> builtInModelAvailable() async =>
+    Platform.isIOS && (await _ai.status()).available;
+
+/// Whether the Menu offers the Fuller insights download on this phone.
+Future<bool> fullerInsightsOfferedHere() async =>
+    FullerInsightsService.instance.offered(
+      builtInAvailable: await builtInModelAvailable(),
+    );
+
 Future<bool> _pickWriter() async {
   // Asked every time: Apple Intelligence can be off, or its model still
   // downloading, and the parent can add or remove the downloaded model
   // between games.
-  final builtIn = Platform.isIOS && (await _ai.status()).available;
+  final builtIn = await builtInModelAvailable();
   _writer = await FullerInsightsService.instance.chooseWriter(
     builtInAvailable: builtIn,
   );

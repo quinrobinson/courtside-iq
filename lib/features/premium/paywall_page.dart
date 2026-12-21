@@ -48,7 +48,12 @@ class PaywallPage extends StatefulWidget {
     this.onOpenPrivacy,
     this.onManage = openStoreSubscriptions,
     this.localFirst,
+    this.fromFullerInsights = false,
   });
+
+  /// Opened from the Menu's Fuller insights row (1432:2495): starts on the
+  /// insights slide, whose body line names fuller insights.
+  final bool fromFullerInsights;
 
   /// Sells the one lifetime unlock instead of the two subscriptions (LF17
   /// PR 4, frame 1390:6687). Defaults to the build flag; tests pass it.
@@ -88,8 +93,12 @@ const double _planRowHeight = 82;
 enum _Plan { monthly, weekly }
 
 class _PaywallPageState extends State<PaywallPage> {
-  final _pages = PageController();
-  int _slide = 0;
+  late final _pages = PageController(initialPage: _slide);
+  late int _slide =
+      widget.fromFullerInsights ? kFullerInsightsSlideIndex : 0;
+  late final _slides = paywallSlidesFor(
+    fullerInsights: widget.fromFullerInsights,
+  );
 
   PaywallOffer _offer = const PaywallOffer();
   _Plan _selected = _Plan.monthly;
@@ -355,11 +364,11 @@ class _PaywallPageState extends State<PaywallPage> {
                               height: 330,
                               child: PageView.builder(
                                 controller: _pages,
-                                itemCount: kPaywallSlides.length,
+                                itemCount: _slides.length,
                                 onPageChanged: (i) =>
                                     setState(() => _slide = i),
                                 itemBuilder: (context, i) =>
-                                    _Slide(slide: kPaywallSlides[i]),
+                                    _Slide(slide: _slides[i]),
                               ),
                             ),
                             const SizedBox(height: CiSpace.s4),
@@ -371,7 +380,7 @@ class _PaywallPageState extends State<PaywallPage> {
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: CiPageDots(
-                                  count: kPaywallSlides.length,
+                                  count: _slides.length,
                                   index: _slide,
                                 ),
                               ),

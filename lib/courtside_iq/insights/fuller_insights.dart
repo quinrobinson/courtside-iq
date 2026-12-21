@@ -114,3 +114,57 @@ FullerInsightsState stateOnLaunch({
       return saved;
   }
 }
+
+/// The Menu's Fuller insights row value (frames 1425:2094, 2211, 2312,
+/// 1428:2237). A Free parent with nothing downloaded sees "Premium": the row
+/// sells it rather than offering a download they can't use. Anything already
+/// on the phone shows its real state, so it can always be removed.
+String fullerInsightsRowValue({
+  required bool premium,
+  required FullerInsightsState state,
+  required double progress,
+}) {
+  if (!premium && state == FullerInsightsState.off) return 'Premium';
+  return switch (state) {
+    FullerInsightsState.off => 'Off',
+    FullerInsightsState.downloading =>
+      'Downloading ${(progress.clamp(0, 1) * 100).floor()}%',
+    FullerInsightsState.paused => 'Paused',
+    FullerInsightsState.on => 'On',
+  };
+}
+
+/// What a tap on the row does.
+enum FullerInsightsRowAction { paywall, offerDownload, resume, none, remove }
+
+FullerInsightsRowAction fullerInsightsRowAction({
+  required bool premium,
+  required FullerInsightsState state,
+}) {
+  if (!premium && state == FullerInsightsState.off) {
+    return FullerInsightsRowAction.paywall;
+  }
+  return switch (state) {
+    FullerInsightsState.off => FullerInsightsRowAction.offerDownload,
+    FullerInsightsState.paused => FullerInsightsRowAction.resume,
+    FullerInsightsState.downloading => FullerInsightsRowAction.none,
+    FullerInsightsState.on => FullerInsightsRowAction.remove,
+  };
+}
+
+/// Which one-time message a change of state earns (1425:2298, 1425:2305).
+/// Only the end of a download speaks; removing, launching and resuming stay
+/// quiet.
+enum FullerInsightsNotice { ready, couldNotFinish }
+
+FullerInsightsNotice? fullerInsightsNotice({
+  required FullerInsightsState from,
+  required FullerInsightsState to,
+}) {
+  if (from != FullerInsightsState.downloading) return null;
+  return switch (to) {
+    FullerInsightsState.on => FullerInsightsNotice.ready,
+    FullerInsightsState.paused => FullerInsightsNotice.couldNotFinish,
+    _ => null,
+  };
+}

@@ -37,6 +37,12 @@ import '/features/app_lock/app_lock_gate.dart' show AppLockActions;
 import '/features/premium/entitlement_revision.dart';
 import '/features/premium/lifetime_status.dart' show isIosPlatform;
 import '/features/premium/paywall_repository.dart';
+import '/backend/ondevice_ai/app_insight_engine.dart'
+    show fullerInsightsOfferedHere;
+import '/backend/ondevice_ai/fuller_insights_service.dart';
+import '/courtside_iq/insights/fuller_insights.dart';
+import '/features/insights/fuller_insights_flows.dart';
+import '/features/premium/paywall_launcher.dart';
 import 'account_repository.dart';
 import 'backup_flows.dart';
 
@@ -88,7 +94,22 @@ class MenuPage extends StatefulWidget {
     this.lastBackupReader = svc.lastBackupAt,
     this.appLock = const AppLockActions(),
     this.isIos,
+    this.fullerInsights,
+    this.fullerInsightsOffered = fullerInsightsOfferedHere,
+    this.openFullerInsightsPaywall,
   });
+
+  /// The INSIGHTS row (Fuller insights PR 2, 1425:2093). Null means the app's
+  /// one service; tests pass their own with a fake phone.
+  final FullerInsightsService? fullerInsights;
+
+  /// Whether this phone is offered the download: enough memory and no
+  /// built-in model. Injectable so tests never ask the platform.
+  final Future<bool> Function() fullerInsightsOffered;
+
+  /// A Free parent's tap on the row: the Lifetime paywall on its insights
+  /// slide (1432:2495). Null means the real paywall.
+  final Future<void> Function(BuildContext context)? openFullerInsightsPaywall;
 
   /// The PRIVACY row's setting and the Face ID check (LF17 PR 5).
   /// Injectable so tests never reach SharedPreferences or the Face ID sheet.
@@ -151,8 +172,42 @@ class _MenuPageState extends State<MenuPage> {
     // the app restarted.
     entitlementRevision.addListener(_loadEntitlement);
     _load();
-    if (_localFirst) _loadLock();
+    if (_localFirst) {
+      _loadLock();
+      _fuller.addListener(_onFullerChanged);
+      _loadFullerOffered();
+    }
   }
+
+  FullerInsightsService get _fuller =>
+      widget.fullerInsights ?? FullerInsightsService.instance;
+
+  bool _fullerOffered = false;
+
+  void _onFullerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadFullerOffered() async {
+    var offered = false;
+    try {
+      offered = await widget.fullerInsightsOffered();
+    } catch (_) {}
+    if (mounted) setState(() => _fullerOffered = offered);
+  }
+
+  Future<void> _tapFullerInsights() => runFullerInsightsRow(
+    context,
+    service: _fuller,
+    premium: _entitlement == EntitlementStatus.premium,
+    openPaywall: () async {
+      final open = widget.openFullerInsightsPaywall;
+      if (open != null) return open(context);
+      if (await showPaywall(context, fullerInsights: true)) {
+        entitlementRevision.value++;
+      }
+    },
+  );
 
   bool get _localFirst => widget.localFirst ?? kLocalFirstBuild;
 
@@ -204,6 +259,7 @@ class _MenuPageState extends State<MenuPage> {
   void dispose() {
     svc.backupRevision.removeListener(_onBackupChanged);
     entitlementRevision.removeListener(_loadEntitlement);
+    if (_localFirst) _fuller.removeListener(_onFullerChanged);
     super.dispose();
   }
 
@@ -306,6 +362,32 @@ class _MenuPageState extends State<MenuPage> {
     const CiHairline(),
     CiSettingsRow(label: 'Restore purchases', onTap: _restore),
     const CiHairline(),
+    // Only on phones that can run it and have no built-in model, plus any
+    // phone that already holds the download, so it can always be removed.
+    // Hidden until the plan is known, so a subscriber never sees "Premium".
+    if (_entitlement != null &&
+        fullerInsightsRowVisible(
+          offered: _fullerOffered,
+          state: _fuller.state,
+        )) ...[
+      const CiSettingsGroupLabel(label: FullerInsightsCopy.groupLabel),
+      CiSettingsRow(
+        label: FullerInsightsCopy.rowLabel,
+        value: fullerInsightsRowValue(
+          premium: _entitlement == EntitlementStatus.premium,
+          state: _fuller.state,
+          progress: _fuller.progress,
+        ),
+        onTap: fullerInsightsRowAction(
+                  premium: _entitlement == EntitlementStatus.premium,
+                  state: _fuller.state,
+                ) ==
+                FullerInsightsRowAction.none
+            ? null
+            : _tapFullerInsights,
+      ),
+      const CiHairline(),
+    ],
     const CiSettingsGroupLabel(label: 'Your data'),
     CiSettingsRow(
       label: 'Save a backup file',
