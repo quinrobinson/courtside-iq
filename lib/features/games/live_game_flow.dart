@@ -34,6 +34,7 @@ class LiveGameFlow extends StatefulWidget {
     this.store = const LiveGameStore(),
     this.saver = const GameSaver(),
     this.onFinished,
+    this.afterSave,
   })  : _setup = setup,
         _resuming = null;
 
@@ -49,6 +50,7 @@ class LiveGameFlow extends StatefulWidget {
     this.store = const LiveGameStore(),
     this.saver = const GameSaver(),
     this.onFinished,
+    this.afterSave,
   })  : _setup = null,
         _resuming = snapshot;
 
@@ -59,6 +61,10 @@ class LiveGameFlow extends StatefulWidget {
 
   /// Called once the game is saved or discarded, so the caller can leave.
   final VoidCallback? onFinished;
+
+  /// Runs once the flow has closed after a SAVE (not a discard): the
+  /// one-time Fuller insights offer (PR 3) hangs off it.
+  final VoidCallback? afterSave;
 
   @override
   State<LiveGameFlow> createState() => _LiveGameFlowState();
@@ -152,6 +158,7 @@ class _LiveGameFlowState extends State<LiveGameFlow> {
       type: CiToastType.success,
     );
     _finish();
+    widget.afterSave?.call();
   }
 
   Future<void> _discard() async {

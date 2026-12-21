@@ -232,4 +232,105 @@ void main() {
     expect(kPaywallSlides[kFullerInsightsSlideIndex].headline,
         'Every game, decoded');
   });
+
+  group('After-game offer (PR 3)', () {
+    test('due only once, for Premium on a capable phone, never with the '
+        'backup reminder', () {
+      bool due({
+        bool premium = true,
+        bool offered = true,
+        FullerInsightsState state = FullerInsightsState.off,
+        bool shown = false,
+        bool backup = false,
+      }) =>
+          fullerInsightsOfferDue(
+            premium: premium,
+            offered: offered,
+            state: state,
+            alreadyShown: shown,
+            backupReminderDue: backup,
+          );
+      expect(due(), isTrue);
+      expect(due(premium: false), isFalse);
+      expect(due(offered: false), isFalse);
+      expect(due(state: FullerInsightsState.on), isFalse);
+      expect(due(state: FullerInsightsState.paused), isFalse);
+      expect(due(shown: true), isFalse);
+      expect(due(backup: true), isFalse);
+    });
+
+    Future<FullerInsightsService> pumpOffer(
+      WidgetTester tester, {
+      required FakePhone phone,
+      bool premium = true,
+      bool backupDue = false,
+    }) async {
+      final service = FullerInsightsService(phone, dev: false);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CiTheme.base(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => maybeShowFullerInsightsOffer(
+                  context,
+                  service: service,
+                  facts: FullerInsightsOfferFacts(
+                    premium: () async => premium,
+                    offered: () async => true,
+                    backupReminderDue: () async => backupDue,
+                  ),
+                ),
+                child: const Text('saved'),
+              ),
+            ),
+          ),
+        ),
+      );
+      return service;
+    }
+
+    testWidgets('shows the sheet once; Not now never brings it back',
+        (tester) async {
+      final phone = FakePhone();
+      await pumpOffer(tester, phone: phone);
+      await tester.tap(find.text('saved'));
+      await tester.pumpAndSettle();
+      expect(find.text(FullerInsightsCopy.sheetTitle), findsOneWidget);
+      await tester.tap(find.text(FullerInsightsCopy.notNow));
+      await tester.pumpAndSettle();
+      expect(phone.downloads, 0);
+
+      await tester.tap(find.text('saved'));
+      await tester.pumpAndSettle();
+      expect(find.text(FullerInsightsCopy.sheetTitle), findsNothing);
+    });
+
+    testWidgets('Download from the offer starts the download', (tester) async {
+      final phone = FakePhone();
+      await pumpOffer(tester, phone: phone);
+      await tester.tap(find.text('saved'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(FullerInsightsCopy.download));
+      await tester.pumpAndSettle();
+      expect(phone.downloads, 1);
+    });
+
+    testWidgets('waits when the backup reminder is due, and for a Free parent',
+        (tester) async {
+      final phone = FakePhone();
+      await pumpOffer(tester, phone: phone, backupDue: true);
+      await tester.tap(find.text('saved'));
+      await tester.pumpAndSettle();
+      expect(find.text(FullerInsightsCopy.sheetTitle), findsNothing);
+      // Not used up: it can still show on a later save.
+      expect(phone.store['fuller_insights_offer_shown'], isNull);
+
+      await pumpOffer(tester, phone: phone, premium: false);
+      await tester.tap(find.text('saved'));
+      await tester.pumpAndSettle();
+      expect(find.text(FullerInsightsCopy.sheetTitle), findsNothing);
+    });
+  });
 }
+

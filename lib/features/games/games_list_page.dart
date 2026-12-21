@@ -22,6 +22,7 @@
 // game id, and the 2.0 live tracker does not exist yet, so a live row taps to
 // Game Detail like any other rather than to an invented resume flow.
 
+import '/features/insights/fuller_insights_after_save.dart';
 import 'package:flutter/material.dart';
 
 import '/courtside_iq/design/ci_theme.dart';
@@ -171,7 +172,10 @@ class _GamesListPageState extends State<GamesListPage> {
     // rootNavigator, so the tracker covers the nav bar. See today_page.
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (_) => LiveGameFlow.resume(snapshot: snapshot),
+        builder: (_) => LiveGameFlow.resume(
+          snapshot: snapshot,
+          afterSave: fullerInsightsAfterSave,
+        ),
       ),
     );
     if (mounted) await _refresh();
