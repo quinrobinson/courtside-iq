@@ -5,6 +5,8 @@
 // repository: the state routing, the price/plan mapping, the trial-aware CTA,
 // and the already-premium short-circuit.
 
+// These test the server app (2.1). Local-first is the default build since
+// 2.2.0, so each screen here is pinned to the server app explicitly.
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -92,6 +94,7 @@ Future<_FakePaywallRepo> _pump(
   await tester.pumpWidget(MaterialApp(
     theme: CiTheme.base(),
     home: PaywallPage(
+      localFirst: false,
       repository: repo,
       onPurchased: onPurchased,
       onManage: onManage ?? () async {},
@@ -217,6 +220,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         theme: CiTheme.base(),
         home: PaywallPage(
+          localFirst: false,
           repository: repo,
           onPurchased: () => done = true,
           onManage: () async {},
@@ -304,7 +308,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(
       theme: CiTheme.base(),
-      home: PaywallPage(repository: _FakePaywallRepo()),
+      home: PaywallPage(localFirst: false, repository: _FakePaywallRepo()),
     ));
     await tester.pumpAndSettle();
 
@@ -412,7 +416,7 @@ void main() {
       });
       await tester.pumpWidget(MaterialApp(
         theme: CiTheme.base(),
-        home: PaywallPage(repository: _FakePaywallRepo()),
+        home: PaywallPage(localFirst: false, repository: _FakePaywallRepo()),
       ));
       await tester.pumpAndSettle();
 

@@ -2,9 +2,10 @@
 //
 // Two layers:
 //
-// - [kLocalFirstBuild]: is this a local-first build at all. Off in every store
-//   build until local-first ships. Turn it on for a debug run with
-//     flutter run --dart-define=LOCAL_FIRST=true
+// - [kLocalFirstBuild]: is this a local-first build at all. ON BY DEFAULT
+//   since 2.2.0 (LF21 prep), so a release build can't ship without it by a
+//   forgotten flag. Build the old server app only on purpose, with
+//     flutter run --dart-define=LOCAL_FIRST=false
 //
 // - [kLocalFirst]: does THIS phone read and write the on-device database right
 //   now. In a local-first build it is true once the phone is home: the parent's
@@ -16,7 +17,10 @@
 // kLocalFirst is a getter, not a const, so every screen asks at the moment it
 // reads or writes. Never cache it in a final or a const.
 
-const bool kLocalFirstBuild = bool.fromEnvironment('LOCAL_FIRST');
+const bool kLocalFirstBuild = bool.fromEnvironment(
+  'LOCAL_FIRST',
+  defaultValue: true,
+);
 
 bool _phoneIsHome = false;
 

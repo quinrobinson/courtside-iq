@@ -3,6 +3,8 @@
 // The subscription row is the one worth guarding: it reports what a parent is
 // paying for, and getting it wrong in either direction is a support email.
 
+// These test the server app (2.1). Local-first is the default build since
+// 2.2.0, so each screen here is pinned to the server app explicitly.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,6 +30,7 @@ Future<void> _pump(
   await tester.pumpWidget(MaterialApp(
     theme: CiTheme.base(),
     home: MenuPage(
+      localFirst: false,
       entitlementReader: () async => status,
       onSignOut: onSignOut,
       versionReader: () async => 'Courtside IQ · v2.0.0 (Build 250)',
@@ -140,6 +143,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: CiTheme.base(),
       home: MenuPage(
+        localFirst: false,
         entitlementReader: () async => EntitlementStatus.never,
         versionReader: () => bundle.future,
       ),
@@ -163,6 +167,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: CiTheme.base(),
       home: MenuPage(
+        localFirst: false,
         entitlementReader: () async => EntitlementStatus.never,
         versionReader: () async => throw StateError('no bundle'),
       ),
