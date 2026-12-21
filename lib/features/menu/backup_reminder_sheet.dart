@@ -88,7 +88,9 @@ class BackupReminderSheet extends StatelessWidget {
                           'Save it to Files, iCloud Drive or Google Drive. '
                           'Open it on a new phone to bring everything back.',
                     ),
-                    const SizedBox(height: CiSpace.s3),
+                    // 24 above the button (Quin, 2026-12-20): at 12 a
+                    // three-line feature row ran into it.
+                    const SizedBox(height: CiSpace.s6),
                     CiButton(
                       label: 'Save a backup file',
                       style: CiButtonStyle.lime,

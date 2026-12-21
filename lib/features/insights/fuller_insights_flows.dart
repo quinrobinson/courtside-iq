@@ -262,7 +262,9 @@ class FullerInsightsSheet extends StatelessWidget {
                       title: FullerInsightsCopy.sizeTitle,
                       body: FullerInsightsCopy.sizeBody,
                     ),
-                    const SizedBox(height: CiSpace.s3),
+                    // 24 above the button (Quin, 2026-12-20): at 12 a
+                    // three-line feature row ran into it.
+                    const SizedBox(height: CiSpace.s6),
                     CiButton(
                       label: FullerInsightsCopy.download,
                       style: CiButtonStyle.lime,
