@@ -179,6 +179,9 @@ class FullerInsightsService extends ChangeNotifier {
     return await _platform.read(_kPremium) == 'true';
   }
 
+  /// On Wi-Fi now. The Menu asks before a 3.1 GB download on mobile data.
+  Future<bool> onWifi() => _platform.onWifi();
+
   /// Whether this phone is offered the download at all.
   Future<bool> offered({required bool builtInAvailable}) async =>
       fullerInsightsOffered(

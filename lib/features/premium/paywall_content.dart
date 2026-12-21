@@ -122,3 +122,25 @@ class PaywallCopy {
   static const terms = 'Terms';
   static const privacy = 'Privacy';
 }
+
+/// Fuller insights PR 2 (1432:2495): a Free parent tapping the Menu's Fuller
+/// insights row lands on the insights slide, the one exception to "slide 1
+/// first", and only its body line changes.
+const int kFullerInsightsSlideIndex = 3;
+const String kFullerInsightsSlideBody =
+    'What clicked and what to work on next, with fuller insights on phones '
+    'that can run them.';
+
+/// The slides for one paywall visit. From Fuller insights, the insights
+/// slide says so; every other way in sees the slides as they are.
+List<PaywallSlide> paywallSlidesFor({required bool fullerInsights}) => [
+      for (var i = 0; i < kPaywallSlides.length; i++)
+        fullerInsights && i == kFullerInsightsSlideIndex
+            ? PaywallSlide(
+                art: kPaywallSlides[i].art,
+                label: kPaywallSlides[i].label,
+                headline: kPaywallSlides[i].headline,
+                body: kFullerInsightsSlideBody,
+              )
+            : kPaywallSlides[i],
+    ];

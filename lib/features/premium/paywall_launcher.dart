@@ -18,11 +18,20 @@ import 'premium_gate_sheet.dart';
 
 /// Opens the paywall. Returns true if the parent left premium (bought or was
 /// already premium), so a caller can refresh entitlement.
-Future<bool> showPaywall(BuildContext context) async {
+///
+/// [fullerInsights]: from the Menu's Fuller insights row, so it opens on the
+/// insights slide (1432:2495).
+Future<bool> showPaywall(
+  BuildContext context, {
+  bool fullerInsights = false,
+}) async {
   // pushNamed, NOT Navigator.push. A raw route under this app's GoRouter is
   // discarded on the next rebuild - the Change Password bug. The paywall's
   // FFRoute wires its own close/purchase/terms/privacy.
-  final purchased = await context.pushNamed<bool?>(PaywallPage.routeName);
+  final purchased = await context.pushNamed<bool?>(
+    PaywallPage.routeName,
+    queryParameters: fullerInsights ? {'from': 'fuller-insights'} : const {},
+  );
   return purchased ?? false;
 }
 

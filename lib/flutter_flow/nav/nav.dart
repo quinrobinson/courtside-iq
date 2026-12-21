@@ -375,6 +375,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) {
         parentNavigatorKey: appNavigatorKey,
         requireAuth: true,
         builder: (context, params) => PaywallPage(
+          fromFullerInsights:
+              params.getParam('from', ParamType.String) == 'fuller-insights',
           onClose: () => context.pop(false),
           onPurchased: () => context.pop(true),
           onOpenTerms: () => launchURL('https://www.courtsideiq.app/terms'),

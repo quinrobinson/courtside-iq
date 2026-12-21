@@ -18,6 +18,7 @@ import '/backend/local/local_first_flag.dart';
 import '/backend/local/phone_move.dart';
 import '/backend/ondevice_ai/bakeoff_runner.dart';
 import '/backend/ondevice_ai/fuller_insights_service.dart';
+import '/features/insights/fuller_insights_flows.dart' show FullerInsightsNotices;
 import '/backend/supabase/supabase.dart';
 import '/courtside_iq/local_store/local_photo_ref.dart';
 import '/courtside_iq/game_sync/supabase_game_uploader.dart';
@@ -76,6 +77,9 @@ void main() async {
     // Fuller insights: pick up a model download the app closing cut short.
     // Not awaited: it must never hold up launch.
     unawaited(FullerInsightsService.instance.init());
+    // "Fuller insights are on" / "The download didn't finish", once, over
+    // whatever screen the parent is on when a download ends (PR 2).
+    FullerInsightsNotices(FullerInsightsService.instance, appNavigatorKey);
   }
 
   final appState = FFAppState(); // Initialize FFAppState
