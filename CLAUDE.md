@@ -61,7 +61,8 @@ item of the **2.0 Rebuild**, not a phase of anything:
 | Phase 0-3 | Feature roadmap, this file's roadmap doc |
 | 4.x / 4A-4E | **2.0 Rebuild** (was "Phase 4"; renamed 2026-09-13, numbers deliberately unchanged) |
 | Phase 0-7 in `docs/overhaul-plan.md` | Design system overhaul only. Its Phase 4 is spacing. |
-| G0.x-G4.x | `docs/video-and-events-plan.md` gates, the active track |
+| G0.x-G4.x | `docs/video-and-events-plan.md` gates (paused) |
+| LF1-LF23, L0-L6, D1-D6 | `docs/local-first-plan.md` runbook steps, phases, decisions (the active track) |
 
 **`main` is current** as of 2026-10-06 (PR #27 merged `release/2.1.0` into it), so the roadmap
 path above is right on every branch. It was 354 commits behind before that and pointed at a
@@ -69,7 +70,12 @@ path above is right on every branch. It was 354 commits behind before that and p
 
 ## Current work
 
-Next track is roadmap item 3.2, event-level pattern analysis.
+**Active track (2026-12-14): local-first + on-device AI + one-time pricing.** Plan and runbook:
+`docs/local-first-plan.md`. Run `/next` to see where it stands and do the next step. Runbook
+steps are numbered `LF1`-`LF23`. Supabase, sign-in and subscriptions are being retired by this
+track, so do not build new features against them.
+
+**Paused until the local data layer (LF9) lands:** roadmap item 3.2, event-level pattern analysis.
 Plan: `docs/video-and-events-plan.md`  (gates and task IDs)
 Spec: `docs/event-model-spec.md`
 Read both before touching stats, schema, or the tracker.
