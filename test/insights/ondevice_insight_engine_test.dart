@@ -92,6 +92,21 @@ void main() {
   final now = DateTime.utc(2026, 12, 17, 18);
 
   group('per-game note', () {
+    test('the insight records whichever model wrote it', () async {
+      var writer = 'gemma-4-e2b';
+      final m = FakeModel([goodGame, goodGame]);
+      final e = OnDeviceInsightEngine(
+        isAvailable: () async => true,
+        generate: m.engine().generate,
+        modelNow: () => writer,
+      );
+      expect((await e.gameInsight(game(), seed: 'g1', now: now))!['model'],
+          'gemma-4-e2b');
+      writer = kAppleFoundationModel;
+      expect((await e.gameInsight(game(), seed: 'g1', now: now))!['model'],
+          kAppleFoundationModel);
+    });
+
     test('a good first reply is stored in the Edge Function shape', () async {
       final m = FakeModel([goodGame]);
       final r = await m.engine().gameInsight(game(), seed: 'g1', now: now);

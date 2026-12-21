@@ -261,6 +261,28 @@ void main() {
       );
     });
 
+    test('"this game shows" twice is refused, once is fine (Gemma, 2026-12-21)', () {
+      final padded = checkGameReply(
+        _reply(
+          'Sam ran the offense with 4 assists and 0 turnovers, Elite level '
+          'playmaking. This shows Sam can run an offense. This game '
+          'demonstrates where Sam is growing.',
+        ),
+        _game(),
+      );
+      expect(padded.join(), contains('Repeated "this game"'));
+
+      final once = checkGameReply(
+        _reply(
+          'Sam ran the offense with 4 assists and 0 turnovers, Elite level '
+          'playmaking. This game shows how taking care of the ball earns more '
+          'chances to create.',
+        ),
+        _game(),
+      );
+      expect(once.join(), isNot(contains('Repeated')));
+    });
+
     test('one sentence is too few', () {
       expect(
         checkGameReply(_reply('Sam had 4 assists.'), _game()).join(),
