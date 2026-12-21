@@ -84,12 +84,12 @@ h1,h2,h3{text-wrap:balance}
 .btn-ghost:hover{background:#363636}
 .btn:active{transform:scale(.98)}
 .stores{display:flex;flex-wrap:wrap;gap:12px}
-.store{display:inline-flex;flex-direction:column;justify-content:center;gap:1px;height:54px;min-width:160px;padding:0 20px;border-radius:var(--r-chip);
-  background:var(--ink);color:var(--white);text-decoration:none;line-height:1.05;transition:background .2s var(--ease)}
-.store:hover{background:#262626}
-.store small{font-size:11px;font-weight:500;color:var(--g300)}
-.store span{font-size:19px;font-weight:700;letter-spacing:-.01em}
-.ink .store{background:var(--black);box-shadow:inset 0 0 0 1px var(--g700)}
+/* The stores' own badges, unaltered (Apple and Google ask for their official artwork). Same height,
+   so the two read as a pair; Google's PNG is trimmed of its transparent margin to match. */
+.store{display:inline-flex;border-radius:8px;transition:opacity .2s var(--ease)}
+.store:hover{opacity:.85}
+.store:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.store img{display:block;height:48px;width:auto}
 
 /* ---------- nav: ink, lime mark, white wordmark. Three review options (A default) ---------- */
 .nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:60;height:var(--nav)}
@@ -730,8 +730,8 @@ html.static .points li span,.unpin .points li span{color:var(--g300)}
       <p class="lede">Track every basketball game from the stands, one tap per play. Courtside IQ turns makes, misses, assists and steals into <strong>Growth IQ</strong>, a fair read on your player's growth.</p>
       <p class="aud">For basketball parents of players 8 to 18.</p>
       <div class="stores">
-        <a class="store" href="https://apps.apple.com/us/app/courtside-iq/id6748415872"><small>Download on the</small><span>App Store</span></a>
-        <a class="store" href="https://play.google.com/store/apps/details?id=com.mycompany.courtsideiq"><small>Get it on</small><span>Google Play</span></a>
+        <a class="store" href="https://apps.apple.com/us/app/courtside-iq/id6748415872"><img src="assets/app-store-badge.svg" alt="Download on the App Store" width="144" height="48"></a>
+        <a class="store" href="https://play.google.com/store/apps/details?id=com.mycompany.courtsideiq"><img src="assets/google-play-badge.png" alt="Get it on Google Play" width="161" height="48"></a>
       </div>
       <p class="kit"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>No expensive equipment. Just your phone.</p>
     </div>
@@ -985,8 +985,8 @@ html.static .points li span,.unpin .points li span{color:var(--g300)}
     </div>
     <div class="after">
       <div class="stores">
-        <a class="store" href="https://apps.apple.com/us/app/courtside-iq/id6748415872"><small>Download on the</small><span>App Store</span></a>
-        <a class="store" href="https://play.google.com/store/apps/details?id=com.mycompany.courtsideiq"><small>Get it on</small><span>Google Play</span></a>
+        <a class="store" href="https://apps.apple.com/us/app/courtside-iq/id6748415872"><img src="assets/app-store-badge.svg" alt="Download on the App Store" width="144" height="48"></a>
+        <a class="store" href="https://play.google.com/store/apps/details?id=com.mycompany.courtsideiq"><img src="assets/google-play-badge.png" alt="Get it on Google Play" width="161" height="48"></a>
       </div>
       <p>Free to download. Premium is a one-time purchase in the app.</p>
     </div>
