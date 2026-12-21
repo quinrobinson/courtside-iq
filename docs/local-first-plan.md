@@ -53,8 +53,8 @@ or **Both**. "Waits on" must all be `[x]` before a step can start. Tracks B and 
 **Track F: release and sunset**
 | # | Step | Owner | Waits on | Detail |
 |---|---|---|---|---|
-| [ ] LF20 | **→ (Both)** Privacy policy, store privacy labels, store copy | Both | LF18 | §6 L5 |
-| [ ] LF21 | Submit, staged rollout, cancel Android subscriptions, remove subscriptions from sale at 100% | You | LF19, LF20 | §6b |
+| [x] LF20 | Privacy policy, store privacy labels, store copy. **Done 2026-12-21**, all approved, nothing live yet: on branch `lf20-legal` the new privacy policy and terms (`site/policy.html`, `site/terms.html`), the website's lifetime pricing and support answers (`site/index.html`, `site/support.html`), the store privacy answers (`docs/lf20-store-privacy-labels.md`) and store copy (`docs/lf20-store-copy-2-2.md`); a seventh, privacy screenshot for both stores (Figma Store Screens N7 and P7, exported to `store-assets/2-2/`), the six existing screenshots ship unchanged. Contact stays support@courtsideiq.app (Google Workspace). Going live is part of LF21 | Both | LF18 | §6 L5 |
+| [ ] LF21 | **→ (You)** Put the site live (merge `lf20-legal`, then `wrangler pages deploy site --project-name courtsideiq-site --branch main`), enter the privacy answers and store copy, upload the screenshots. Submit, staged rollout, cancel Android subscriptions, remove subscriptions from sale at 100% | You | LF19, LF20 | §6b |
 | [ ] LF22 | Supabase read-only | Claude (with your approval for prod) | LF21 at 100% | §6 L5 |
 | [ ] LF23 | Shut Supabase down after the 6-month window | Both | LF22 + 6 months | §6 L5 |
 
@@ -253,8 +253,9 @@ Stays on Supabase until later steps: auth, account, feedback, AI insights (insig
 ### L5. Sunset Supabase
 - [ ] Supabase goes read-only (insert policies dropped) once L3 has shipped to 100%
 - [ ] Sunset window (suggest 6 months) for stragglers to open the app and migrate
-- [ ] Update privacy policy and store privacy labels ("Data not collected" is a real marketing
-      line for parents of minors)
+- [x] Update privacy policy and store privacy labels (LF20, 2026-12-21; live with LF21). "Data
+      not collected" turned out not quite true: purchases and feedback are declared, and email and
+      user ID too until the sunset removes the move sign-in
 - [ ] Shut down: Edge Functions, webhook, project. Delete everything; keep no final export (Quin,
       2026-12-20: the data covers minors, and the 2.2 privacy policy promises deletion)
 
