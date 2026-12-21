@@ -168,3 +168,21 @@ FullerInsightsNotice? fullerInsightsNotice({
     _ => null,
   };
 }
+
+/// Whether to show the one-time Fuller insights offer after a saved game
+/// (PR 3, 1429:2276). Once ever, only to a Premium parent on a phone offered
+/// the download who doesn't have it yet. Never in the same save as the
+/// backup reminder, which goes first: the offer waits for a later save.
+bool fullerInsightsOfferDue({
+  required bool premium,
+  required bool offered,
+  required FullerInsightsState state,
+  required bool alreadyShown,
+  required bool backupReminderDue,
+}) =>
+    premium &&
+    offered &&
+    state == FullerInsightsState.off &&
+    !alreadyShown &&
+    !backupReminderDue;
+

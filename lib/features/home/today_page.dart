@@ -21,6 +21,7 @@
 // across four screens and rebuilding it is its own item, so on device this
 // screen sits above an old-looking nav bar until that lands.
 
+import '/features/insights/fuller_insights_after_save.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -203,7 +204,10 @@ class _TodayPageState extends State<TodayPage> {
     // stayed visible over a game being tracked.
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (_) => LiveGameFlow.resume(snapshot: snapshot),
+        builder: (_) => LiveGameFlow.resume(
+          snapshot: snapshot,
+          afterSave: fullerInsightsAfterSave,
+        ),
       ),
     );
     if (mounted) await _refresh();

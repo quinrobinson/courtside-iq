@@ -124,6 +124,56 @@ Future<void> startFullerInsightsDownload(
   unawaited(service.start());
 }
 
+/// The facts the after-game offer depends on, injectable for tests.
+class FullerInsightsOfferFacts {
+  const FullerInsightsOfferFacts({
+    required this.premium,
+    required this.offered,
+    required this.backupReminderDue,
+  });
+
+  final Future<bool> Function() premium;
+  final Future<bool> Function() offered;
+  final Future<bool> Function() backupReminderDue;
+}
+
+/// After a game is saved (PR 3, 1429:2276): the download sheet, once ever,
+/// for a Premium parent on a phone that can run it. Not now leaves the Menu
+/// row as the way in. True when it was shown.
+Future<bool> maybeShowFullerInsightsOffer(
+  BuildContext context, {
+  required FullerInsightsService service,
+  required FullerInsightsOfferFacts facts,
+}) async {
+  try {
+    await service.init();
+    // Cheapest checks first; the store and the platform only when needed.
+    if (service.state != FullerInsightsState.off) return false;
+    if (await service.offerShown()) return false;
+    final due = fullerInsightsOfferDue(
+      premium: await facts.premium(),
+      offered: await facts.offered(),
+      state: service.state,
+      alreadyShown: false,
+      backupReminderDue: await facts.backupReminderDue(),
+    );
+    if (!due || !context.mounted) return false;
+  } catch (_) {
+    // Never let the offer get in the way of a saved game.
+    return false;
+  }
+  await service.markOfferShown();
+  if (!context.mounted) return true;
+  final wants = await showCiSheet<bool>(
+    context,
+    child: const FullerInsightsSheet(),
+  );
+  if (wants == true && context.mounted) {
+    await startFullerInsightsDownload(context, service: service);
+  }
+  return true;
+}
+
 /// Shows "Fuller insights are on" or "The download didn't finish" once, when
 /// a download ends, over whatever screen the parent is on. Installed at
 /// launch with the app's root navigator.

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '/features/insights/fuller_insights_after_save.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:page_transition/page_transition.dart';
@@ -784,6 +785,7 @@ class _NewGameSetupRoute extends StatelessWidget {
             // Finishing leaves the whole flow, setup included: the game is
             // over, and the games list is where it now lives.
             onFinished: () => context.goNamed(AllGamesWidget.routeName),
+            afterSave: fullerInsightsAfterSave,
           ),
         ),
       ),

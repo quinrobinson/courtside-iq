@@ -42,6 +42,7 @@ const bool kFullerInsightsDev = bool.fromEnvironment('FULLER_INSIGHTS_DEV');
 const _kState = 'fuller_insights_state';
 const _kPath = 'fuller_insights_path';
 const _kPremium = 'fuller_insights_last_premium';
+const _kOfferShown = 'fuller_insights_offer_shown';
 
 /// Thrown by [FullerInsightsPlatform.download] when the download was stopped
 /// on purpose (the parent removed it), as opposed to failing.
@@ -178,6 +179,11 @@ class FullerInsightsService extends ChangeNotifier {
     }
     return await _platform.read(_kPremium) == 'true';
   }
+
+  /// The after-game offer has been shown (PR 3). It is never shown again on
+  /// its own, whatever the parent chose; the Menu row stays.
+  Future<bool> offerShown() async => await _platform.read(_kOfferShown) == 'true';
+  Future<void> markOfferShown() => _platform.write(_kOfferShown, 'true');
 
   /// On Wi-Fi now. The Menu asks before a 3.1 GB download on mobile data.
   Future<bool> onWifi() => _platform.onWifi();
