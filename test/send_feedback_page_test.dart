@@ -123,7 +123,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Thanks, we've got it"), findsOneWidget);
-    expect(find.textContaining('reach out by email'), findsOneWidget);
+    // Local-first (the default build since 2.2.0) has no address to reply to.
+    expect(find.textContaining('helps shape what Courtside IQ does next'),
+        findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
     // The frame's leftover "Position" header and X are not carried over.
     expect(find.text('Position'), findsNothing);

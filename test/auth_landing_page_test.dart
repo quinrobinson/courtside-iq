@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+// These test the server app (2.1). Local-first is the default build since
+// 2.2.0, so each screen here is pinned to the server app explicitly.
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:courtside_i_q/courtside_iq/design/components/ci_button.dart';
@@ -13,7 +15,7 @@ import 'package:courtside_i_q/features/auth/auth_landing_page.dart';
 
 Future<void> _pump(WidgetTester tester, {bool? isAndroid}) =>
     tester.pumpWidget(MaterialApp(
-      home: AuthLandingPage(isAndroidOverride: isAndroid),
+      home: AuthLandingPage(isAndroidOverride: isAndroid, bringOver: false),
     ));
 
 Finder _button(String label) => find.ancestor(
